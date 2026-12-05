@@ -5405,7 +5405,7 @@ NH.PB = {
 	AutoGreen = false, GreenDunk = false, OpenWindow = false, IgnoreContest = false, IgnoreStamina = false,
 	AutoBlock = false, AutoGuard = false, AutoTakeover = false, AutoSteal = false, ClearLocks = false,
 	ESPCarrier = false, ESPOpponents = false, ESPBall = false,
-	AutoDribble = false, DribbleSteer = false, DribbleRange = 14, DribbleRate = 0.45, StaminaFloor = 15, DribbleStyle = "Mixed",
+	AutoDribble = false, DribbleSteer = false, DribbleRange = 14, DribbleRate = 0.45, StaminaFloor = 15, DribbleStyle = "Drive To Hoop", DriveMix = 0.8, LastPick = "-",
 	DribbleMode = "Spam", _path = 1, _miss = 0, Sent = 0, Reacted = 0, LastCombo = "-", _moveSeen = 0,
 	_dribbleAt = 0, _lastCombo = nil, _comboBusy = false, _steerAt = 0, _steer = nil,
 	SlowMeter = false, MeterScale = 0.5, MaxContest = false, ContestPct = 100, GreenEffect = "Off", GreenAnimation = "Off",
@@ -6060,10 +6060,199 @@ NH.PB.CombosByStyle = {
 	Far = { "Z", "C", "H", "V", "ZC", "CZ" },
 }
 
+-- Drive To Hoop. Everything here comes from the game's own OnBallMovement tables:
+--   ComboMoves is its combo -> move table (t5), including the sprint / running variants it picks by your input state.
+--   MoveVel is each move's Velocity {Right, Front}. The game builds the push as RightVector*Right + LookVector*Front of a CFrame
+--   looking from you at the goal you attack, so a positive Front pushes you toward the hoop you are scoring on.
+--   The game picks the variant from: LeftShift or the right trigger held (sprint), the move stick held forward or back
+--   relative to the camera, and your velocity direction. resolveMove repeats that choice so a combo is scored by the move
+--   you would actually get right now. Values are the first time-slot of each move; moves with several slots are approximate.
+NH.PB.ComboMoves = {
+	Z = { move = "StandingCrossL", sprint_idle = "SprintCrossL", running = "ForwardCrossL" },
+	ZX = { move = "MisDirectionBTBL" },
+	C = { move = "HesiL", running = "SpeedBoostL" },
+	ZZ = { move = "SpinL" },
+	XX = { move = "SnatchBackL" },
+	CC = { move = "EscapeDoubleBehindBackL" },
+	CXC = { move = "EscapeDoubleBehindBackL" },
+	ZXZ = { move = "EscapeDoubleBehindBackL" },
+	V = { move = "HalfSpinL", sprint_forward = "MomentumL" },
+	XZ = { move = "TweenL", running = "BetweenTheLegsL", sprint_forward = "EscapeTweenL" },
+	CX = { move = "BTBL", sprint_idle = "SprintBTBL", running = "ForwardBTBL" },
+	CXZ = { move = "SpinL" },
+	ZXC = { move = "SpinBackL" },
+	XZC = { move = "SpinR" },
+	X = { move = "StepBackL" },
+	CZ = { move = "QuickBTBL" },
+	ZC = { move = "QuickBTBL" },
+}
+-- combos that are not drives: pump fake, switch hands, cross-back gather, walk-back
+NH.PB.DriveSkip = { EE = true, H = true, E = true, VV = true }
+NH.PB.SpinOverride = { CXZ = "SpinL", ZXC = "SpinR", XZC = "SpinR" }
+NH.PB.MoveVel = {
+	SpeedBoostL = { 19, 8 }, EscapeHesiL = { 15, 0.1 }, ForwardCrossL = { -18, 10 }, MomentumL = { 14, 13 },
+	EscapeTweenL = { -5, 8 }, ForwardBTBL = { -18, 10 }, SprintCrossL = { -15, -3 }, SprintBTBL = { -20, 2 },
+	StandingCrossL = { -2, 0 }, MisDirectionBTBL = { -12, 0.1 }, HesiL = { -5, 0.1 }, SpinL = { -15, 8 }, SpinR = { 15, 8 },
+	SnatchBackL = { -13, -13 }, EscapeDoubleBehindBackL = { -12, 0 }, HalfSpinL = { -10, 0 }, TweenL = { -0.01, -0.01 },
+	BetweenTheLegsL = { -12, -0.3 }, BTBL = { -1, 0 }, StepBackL = { 0, -15 }, SpinBackL = { -15, -8 }, QuickBTBL = { -16, 3 },
+	CrossoverBackwardL = { 16, -8 }, BehindTheBackBackwardL = { 14, -8 }, BackHesiL = { 9, -8 },
+}
+
+-- sprint: LeftShift or the right trigger (what the game's own handler watches). forward / back: the move stick against the camera,
+-- same thresholds as isHoldingForward / isHoldingBackward. front: your velocity points where you face (the game's "Front" state)
+function NH.PB.sprintState()
+	local hum, root = getHumanoid(), getRoot()
+	local sprint = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+	if not sprint then
+		local ok, states = pcall(UserInputService.GetGamepadState, UserInputService, Enum.UserInputType.Gamepad1)
+		if ok and type(states) == "table" then
+			for _, st in ipairs(states) do
+				if st.KeyCode == Enum.KeyCode.ButtonR2 and st.Position.Z > 0.2 then
+					sprint = true
+				end
+			end
+		end
+	end
+	local fwd, back, front = false, false, false
+	local cam = workspace.CurrentCamera
+	if hum and cam then
+		local look = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+		local right = Vector3.new(cam.CFrame.RightVector.X, 0, cam.CFrame.RightVector.Z)
+		local md = hum.MoveDirection
+		if look.Magnitude > 0.01 and right.Magnitude > 0.01 and md.Magnitude >= 0.3 then
+			local f, r = md:Dot(look.Unit), math.abs(md:Dot(right.Unit))
+			fwd = f > 0.35 and r < math.abs(f)
+			back = f < -0.35 and r < math.abs(f)
+		end
+	end
+	if root then
+		local v = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
+		local lk = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+		local rt = Vector3.new(root.CFrame.RightVector.X, 0, root.CFrame.RightVector.Z)
+		if v.Magnitude >= 0.3 and lk.Magnitude > 0.01 and rt.Magnitude > 0.01 then
+			local a, b = v:Dot(lk.Unit), v:Dot(rt.Unit)
+			front = math.abs(a) >= math.abs(b) and a > 0
+		end
+	end
+	return sprint, fwd, back, front
+end
+
+-- the move the game would play for this combo right now
+function NH.PB.resolveMove(combo, sprint, fwd, back, front)
+	local PB = NH.PB
+	if PB.SpinOverride[combo] then
+		return PB.SpinOverride[combo]
+	end
+	local e = PB.ComboMoves[combo]
+	if not e then
+		return nil
+	end
+	if back then
+		if combo == "C" then
+			return "BackHesiL"
+		elseif e.move == "StandingCrossL" then
+			return "CrossoverBackwardL"
+		elseif e.move == "BTBL" then
+			return "BehindTheBackBackwardL"
+		end
+	end
+	if sprint then
+		if combo == "C" then
+			return fwd and "SpeedBoostL" or "EscapeHesiL"
+		end
+		if (fwd or front) and e.sprint_forward then
+			return e.sprint_forward
+		end
+		local running = fwd and e.running or nil
+		if not running then
+			return e.sprint_idle or e.running or e.move
+		end
+		return running
+	end
+	return e.move
+end
+
+-- picks a combo that pushes toward the hoop you attack, from what the game would play given your sprint / stick state.
+-- DriveMix of the time it picks among moves that push forward (weighted by how far); the rest it picks a sideways or
+-- neutral move for variety. Never a step-back or backward move. Skips moves that would carry you toward a court edge.
+function NH.PB.pickDrive(nearest)
+	local PB = NH.PB
+	local char, root = LocalPlayer.Character, getRoot()
+	if not (char and root) then
+		return nil
+	end
+	local hoop = PB.attackDir(char, root.Position)
+	if not hoop then
+		PB.LastPick = "no hoop found, used the Mixed pool"
+		return nil
+	end
+	local sprint, fwd, back, front = PB.sprintState()
+	local side = Vector3.new(-hoop.Z, 0, hoop.X)
+	local push, neutral = {}, {}
+	for combo in pairs(PB.ComboMoves) do
+		if combo ~= PB._lastCombo and not PB.DriveSkip[combo] then
+			local name = PB.resolveMove(combo, sprint, fwd, back, front)
+			local v = name and PB.MoveVel[name]
+			if v then
+				local safe = true
+				if PB.BoundsGuard then
+					for _, sg in ipairs({ 1, -1 }) do
+						local e = root.Position + hoop * (v[2] * 0.6) + side * (math.abs(v[1]) * 0.6 * sg)
+						local gap = PB.edgeGap(e)
+						if gap and gap < PB.EdgeMargin * 0.6 then
+							safe = false
+						end
+					end
+				end
+				if safe then
+					local w = v[2]
+					if w >= 3 then
+						if nearest and nearest < 4 and math.abs(v[1]) >= 12 then
+							w += 2 -- a defender is on you: favour the escape moves that also go forward
+						end
+						push[#push + 1] = { combo = combo, name = name, w = w, f = v[2] }
+					elseif w >= -0.5 then
+						neutral[#neutral + 1] = { combo = combo, name = name, w = 1, f = v[2] }
+					end
+				end
+			end
+		end
+	end
+	local pool = push
+	if #push == 0 or (#neutral > 0 and math.random() >= PB.DriveMix) then
+		pool = neutral
+	end
+	if #pool == 0 then
+		PB.LastPick = "no safe move toward the hoop, used the Mixed pool"
+		return nil
+	end
+	local total = 0
+	for _, c in ipairs(pool) do
+		total += c.w
+	end
+	local r, pick = math.random() * total, pool[1]
+	for _, c in ipairs(pool) do
+		r -= c.w
+		if r <= 0 then
+			pick = c
+			break
+		end
+	end
+	PB._lastCombo = pick.combo
+	PB.LastPick = ("%s -> %s (%+.0f toward hoop)%s%s"):format(pick.combo, pick.name, pick.f, sprint and ", sprinting" or "", fwd and ", stick forward" or "")
+	return pick.combo
+end
+
 function NH.PB.pickCombo(nearest)
 	local PB = NH.PB
 	local pool
 	local style = PB.DribbleStyle
+	if style == "Drive To Hoop" then
+		local c = PB.pickDrive(nearest)
+		if c then
+			return c
+		end
+	end
 	if style == "Crosses only" then
 		pool = PB.CombosByStyle.Crosses
 	elseif style == "Escape moves" then
@@ -6845,7 +7034,7 @@ function NH.PB.hudUpdate(now)
 			sv = v
 		end
 	end
-	lines[#lines + 1] = ("dribble state: %s"):format(PB.State)
+	lines[#lines + 1] = ("dribble state: %s   pick: %s"):format(PB.State, PB.LastPick)
 	lines[#lines + 1] = ("auto shoot %s   %s   now: %s"):format(PB.AutoShoot and "on" or "off", PB.LastAutoShoot, PB._shootWhy)
 	lines[#lines + 1] = ("stamina %s   takeover ready %s"):format(sv and ("%.0f"):format(sv) or "?", tostring(LocalPlayer:GetAttribute("TakeoverReady")))
 	PB._hudLabel.Text = table.concat(lines, "\n")
@@ -18275,13 +18464,16 @@ local buildOK, buildErr = pcall(function()
 				local MI = PB.load("Modules", "MobileInput")
 				notify("Auto Dribble", MI and "pressing moves through the game's MobileInput" or "MobileInput not found, using VirtualInputManager key events", MI and Theme.Good or Theme.Warn)
 			end
-		end, "while you hold the ball and a defender is within Dribble Range, plays dribble moves for you; closer defenders get escape moves and step-backs, far ones get light crosses")
+		end, "while you hold the ball and a defender is within Dribble Range, plays dribble moves for you. With Move Style on Drive To Hoop, every move is picked to push you toward the hoop you attack, based on whether you are sprinting or pushing forward, and it mixes in sideways moves for variety")
 		addToggle(gymPage, "Steer To Open Space", false, function(on)
 			PB.DribbleSteer = on
 			PB._steer = nil
 		end, "while you hold the ball and a defender is near, walks toward the open spot that keeps the nearest defender furthest away, with a small pull toward the hoop; never off the floor or into walls. Pressing W A S D takes over")
-		addDropdown(gymPage, "Move Style", { "Mixed", "Crosses only", "Escape moves", "Step-backs" }, 1, function(name)
+		addDropdown(gymPage, "Move Style", { "Drive To Hoop", "Mixed", "Crosses only", "Escape moves", "Step-backs" }, 1, function(name)
 			PB.DribbleStyle = name
+		end)
+		addSlider(gymPage, "Drive Mix (%)", 0, 100, 80, function(v)
+			PB.DriveMix = v / 100
 		end)
 		addSlider(gymPage, "Dribble Range", 6, 24, 14, function(v) PB.DribbleRange = v end)
 		addSlider(gymPage, "Move Rate (ms)", 250, 1500, 450, function(v) PB.DribbleRate = v / 1000 end)
@@ -18303,7 +18495,7 @@ local buildOK, buildErr = pcall(function()
 				math.floor(PB.GlideTime * 1000)), Theme.Accent)
 		end)
 		addButton(gymPage, "Dribble Status", function()
-			notify("Dribble", ("%s  |  path %s  sent %d  game reacted %d  last %s  gate: %s  |  %s"):format(PB.State, PB.PathNames[PB._path], PB.Sent,
+			notify("Dribble", ("%s  |  pick %s  |  path %s  sent %d  game reacted %d  last %s  gate: %s  |  %s"):format(PB.State, PB.LastPick, PB.PathNames[PB._path], PB.Sent,
 				PB.Reacted, PB.LastCombo, PB.canDribble() and "ok" or tostring(PB._why), PB.edgeText()), Theme.Accent)
 		end)
 		addButton(gymPage, "Send Test Move", function()
