@@ -5406,6 +5406,7 @@ NH.PB = {
 	AutoBlock = false, AutoGuard = false, AutoTakeover = false, AutoSteal = false, ClearLocks = false,
 	ESPCarrier = false, ESPOpponents = false, ESPBall = false,
 	AutoDribble = false, DribbleSteer = false, DribbleRange = 14, DribbleRate = 0.45, StaminaFloor = 15, DribbleStyle = "Drive To Hoop", DriveMix = 0.8, LastPick = "-",
+	PreferThrees = true, ThreesOnly = true, ArcMargin = 2, ThreeRange = 40, _hunt = nil, _huntAt = 0, _goals2 = {}, _goals2At = -10,
 	DribbleMode = "Spam", _path = 1, _miss = 0, Sent = 0, Reacted = 0, LastCombo = "-", _moveSeen = 0,
 	_dribbleAt = 0, _lastCombo = nil, _comboBusy = false, _steerAt = 0, _steer = nil,
 	SlowMeter = false, MeterScale = 0.5, MaxContest = false, ContestPct = 100, GreenEffect = "Off", GreenAnimation = "Off",
@@ -6175,7 +6176,7 @@ end
 -- picks a combo that pushes toward the hoop you attack, from what the game would play given your sprint / stick state.
 -- DriveMix of the time it picks among moves that push forward (weighted by how far); the rest it picks a sideways or
 -- neutral move for variety. Never a step-back or backward move. Skips moves that would carry you toward a court edge.
-function NH.PB.pickDrive(nearest)
+function NH.PB.pickDrive(nearest, mode)
 	local PB = NH.PB
 	local char, root = LocalPlayer.Character, getRoot()
 	if not (char and root) then
@@ -6188,7 +6189,7 @@ function NH.PB.pickDrive(nearest)
 	end
 	local sprint, fwd, back, front = PB.sprintState()
 	local side = Vector3.new(-hoop.Z, 0, hoop.X)
-	local push, neutral = {}, {}
+	local push, neutral, back = {}, {}, {}
 	for combo in pairs(PB.ComboMoves) do
 		if combo ~= PB._lastCombo and not PB.DriveSkip[combo] then
 			local name = PB.resolveMove(combo, sprint, fwd, back, front)
@@ -6213,13 +6214,20 @@ function NH.PB.pickDrive(nearest)
 						push[#push + 1] = { combo = combo, name = name, w = w, f = v[2] }
 					elseif w >= -0.5 then
 						neutral[#neutral + 1] = { combo = combo, name = name, w = 1, f = v[2] }
+					elseif w <= -8 then
+						back[#back + 1] = { combo = combo, name = name, w = 1, f = v[2] }
 					end
 				end
 			end
 		end
 	end
 	local pool = push
-	if #push == 0 or (#neutral > 0 and math.random() >= PB.DriveMix) then
+	if mode == "hold" then
+		pool = neutral -- hunting a three: shake and shift, never fly at the hoop
+	elseif mode == "back" then
+		-- a few steps from the line: step-backs and backward moves are welcome
+		pool = (#back > 0 and (#neutral == 0 or math.random() < 0.5)) and back or neutral
+	elseif #push == 0 or (#neutral > 0 and math.random() >= PB.DriveMix) then
 		pool = neutral
 	end
 	if #pool == 0 then
@@ -6239,7 +6247,8 @@ function NH.PB.pickDrive(nearest)
 		end
 	end
 	PB._lastCombo = pick.combo
-	PB.LastPick = ("%s -> %s (%+.0f toward hoop)%s%s"):format(pick.combo, pick.name, pick.f, sprint and ", sprinting" or "", fwd and ", stick forward" or "")
+	PB.LastPick = ("%s%s -> %s (%+.0f toward hoop)%s%s"):format(mode and "three hunt " or "", pick.combo, pick.name, pick.f,
+		sprint and ", sprinting" or "", fwd and ", stick forward" or "")
 	return pick.combo
 end
 
@@ -6247,6 +6256,15 @@ function NH.PB.pickCombo(nearest)
 	local PB = NH.PB
 	local pool
 	local style = PB.DribbleStyle
+	if PB.PreferThrees then
+		local h = PB.hunt()
+		if h.front then
+			local c = PB.pickDrive(nearest, (not h.behind and (h.need or 99) < 14) and "back" or "hold")
+			if c then
+				return c
+			end
+		end
+	end
 	if style == "Drive To Hoop" then
 		local c = PB.pickDrive(nearest)
 		if c then
@@ -6588,9 +6606,175 @@ function NH.PB.canShoot()
 	return true, "ok"
 end
 
+-- Hunt Threes. The game decides what counts as a three with ReplicatedStorage.Shared.ThreePointRule.IsThree(position, goal):
+-- it reads the court's "Takeback" part, an arc of ClearRadius around a centre near the hoop with straight lines in the
+-- corners, and falls back to a flat 33.5 studs when there is none. Everything below asks that same function, so "behind the
+-- arc" here is exactly what the game scores as a three.
+function NH.PB.refreshGoals()
+	local PB = NH.PB
+	local now = os.clock()
+	if now - PB._goals2At < 3 then
+		return PB._goals2
+	end
+	PB._goals2At = now
+	local list = {}
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if #list >= 60 then
+			break
+		end
+		if d.Name == "Goal" and d:IsA("BasePart") then
+			list[#list + 1] = d
+		end
+	end
+	PB._goals2 = list
+	return list
+end
+
+-- the hoop you attack: the game's own AttackGoal when it answers, else the nearest Goal part
+function NH.PB.attackGoal(char, pos)
+	local PB = NH.PB
+	local TC = PB.shared("TeamCourtConfig")
+	if TC and type(TC.AttackGoal) == "function" then
+		local ok, g = pcall(TC.AttackGoal, char)
+		if ok and typeof(g) == "Instance" and g:IsA("BasePart") then
+			return g
+		end
+	end
+	local best, bd
+	for _, g in ipairs(PB.refreshGoals()) do
+		if g.Parent then
+			local d = (g.Position - pos).Magnitude
+			if not bd or d < bd then
+				best, bd = g, d
+			end
+		end
+	end
+	return best
+end
+
+function NH.PB.isThree(pos, goal)
+	local rule = NH.PB.shared("ThreePointRule")
+	if not (rule and type(rule.IsThree) == "function") then
+		return nil
+	end
+	local ok, v = pcall(rule.IsThree, pos, goal)
+	if ok then
+		return v == true
+	end
+	return nil
+end
+
+-- a spot just behind the arc, found by walking outward from the hoop along rays around where you stand until IsThree turns
+-- true. Scored by how short the walk is and how far it is from defenders; never off the court edge or past Three Range.
+function NH.PB.arcSpot(char, root, goal, defs)
+	local PB = NH.PB
+	local gp = goal.Position
+	local out = PB.flat(root.Position - gp)
+	if out.Magnitude < 1 then
+		return nil
+	end
+	local base = math.atan2(out.Z, out.X)
+	local best, bestScore
+	for deg = -80, 80, 10 do
+		local a = base + math.rad(deg)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local r
+		for rr = 12, 56, 2 do
+			if PB.isThree(gp + dir * rr, goal) then
+				r = rr
+				break
+			end
+		end
+		if r then
+			while r > 8 and PB.isThree(gp + dir * (r - 1), goal) do
+				r -= 1
+			end
+			local spot = gp + dir * (r + PB.ArcMargin)
+			spot = Vector3.new(spot.X, root.Position.Y, spot.Z)
+			local gap = PB.edgeGap(spot)
+			local okEdge = not (PB.BoundsGuard and gap and gap < PB.EdgeMargin)
+			if okEdge and r + PB.ArcMargin <= PB.ThreeRange and PB.isThree(spot, goal) then
+				local clear = 14
+				for _, d in ipairs(defs) do
+					clear = math.min(clear, (d.pos - PB.flat(spot)).Magnitude)
+				end
+				local score = -PB.flat(spot - root.Position).Magnitude * 0.6 + clear * 1.2 - math.abs(deg) * 0.05
+				if not bestScore or score > bestScore then
+					best, bestScore = spot, score
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- where you are relative to the arc: front = you are on the half of the hoop you attack, behind = the game scores a shot from
+-- here as a three, spot = where to walk to when you are inside it. Cached for 0.15s.
+function NH.PB.hunt()
+	local PB = NH.PB
+	local now = os.clock()
+	if PB._hunt and now - PB._huntAt < 0.15 then
+		return PB._hunt
+	end
+	PB._huntAt = now
+	local h = { front = false, behind = false, why = "off" }
+	PB._hunt = h
+	local char, root = LocalPlayer.Character, getRoot()
+	if not (char and root) then
+		h.why = "no character"
+		return h
+	end
+	local goal = PB.attackGoal(char, root.Position)
+	if not goal then
+		h.why = "no hoop found"
+		return h
+	end
+	h.goal = goal
+	local dA = PB.flat(goal.Position - root.Position).Magnitude
+	h.dist = dA
+	local dO
+	for _, g in ipairs(PB.refreshGoals()) do
+		if g.Parent and PB.flat(g.Position - goal.Position).Magnitude > 20 then
+			local d = PB.flat(g.Position - root.Position).Magnitude
+			if not dO or d < dO then
+				dO = d
+			end
+		end
+	end
+	if dO then
+		h.front = dA < dO
+	else
+		h.front = dA < 60
+	end
+	if not h.front then
+		h.why = "in your own half"
+		return h
+	end
+	local three = PB.isThree(root.Position, goal)
+	if three == nil then
+		h.front = false
+		h.why = "ThreePointRule not found"
+		return h
+	end
+	h.behind = three
+	if three then
+		h.why = "behind the arc"
+	else
+		-- the spot search is only needed while Auto Dribble is the one walking you there
+		h.spot = PB.AutoDribble and PB.arcSpot(char, root, goal, PB.defenders(30)) or nil
+		if h.spot then
+			h.need = PB.flat(h.spot - root.Position).Magnitude
+			h.why = ("inside the arc, %.0f studs from a spot behind it"):format(h.need)
+		else
+			h.why = PB.AutoDribble and "inside the arc, no free spot behind it found" or "inside the arc"
+		end
+	end
+	return h
+end
+
 -- twelve directions around you; each scores by how far the nearest defender would be from that spot a moment later,
 -- with a small pull toward the hoop, and is rejected if there is no floor there or a wall in the way
-function NH.PB.bestSpace(root, defenders, hoopDir)
+function NH.PB.bestSpace(root, defenders, hoopDir, keepGoal)
 	local PB = NH.PB
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -6632,6 +6816,9 @@ function NH.PB.bestSpace(root, defenders, hoopDir)
 			score = -1
 		elseif gapFar then
 			score = score + math.min(gapFar, 20) * 0.05
+		end
+		if keepGoal and PB.isThree(pt, keepGoal) == false then
+			score = -1 -- staying behind the arc: do not step inside it
 		end
 		local floorHit = workspace:Raycast(pt + Vector3.new(0, 6, 0), Vector3.new(0, -16, 0), params)
 		if not floorHit then
@@ -6698,6 +6885,30 @@ function NH.PB.dribbleStep()
 		PB.pressCombo(PB.pickCombo(nearest or 99))
 	end
 
+	-- in the half you attack: walk to a spot behind the arc instead of driving at the hoop, then stay out there
+	local hunt = (PB.AutoDribble and PB.PreferThrees) and PB.hunt() or nil
+	local keepGoal
+	if hunt and hunt.front then
+		if not hunt.behind and hunt.spot then
+			local to = PB.flat(hunt.spot - root.Position)
+			if to.Magnitude > 1.5 then
+				PB._steer = { dir = to.Unit, score = 1, born = now, hunt = true }
+				PB.State = ("heading behind the arc, %.0f studs to go"):format(to.Magnitude)
+			else
+				PB._steer = nil
+				PB.State = "at the arc"
+			end
+			return
+		elseif hunt.behind then
+			keepGoal = hunt.goal
+			if not (PB.DribbleSteer and nearest) then
+				PB._steer = nil
+				PB.State = "behind the arc, waiting for the shot"
+				return
+			end
+		end
+	end
+
 	if not nearest then
 		PB._steer = nil
 		PB.State = edgeHold and "near the court edge, holding moves" or (PB.AutoDribble and "dribbling, nobody near" or "no defender near")
@@ -6706,7 +6917,7 @@ function NH.PB.dribbleStep()
 	if PB.DribbleSteer and now - PB._steerAt >= 0.2 then
 		PB._steerAt = now
 		local hoop = PB.attackDir(LocalPlayer.Character, root.Position)
-		local dir, score = PB.bestSpace(root, defs, hoop)
+		local dir, score = PB.bestSpace(root, defs, hoop, keepGoal)
 		local old = PB._steer
 		if dir and score and score > 0 then
 			if not old or score > old.score * 1.15 + 0.5 then
@@ -6735,7 +6946,7 @@ end
 function NH.PB.dribbleMove()
 	local PB = NH.PB
 	local pick = PB._steer
-	if not (PB.DribbleSteer and pick) or PB._shoot then
+	if not pick or PB._shoot or not (PB.DribbleSteer or pick.hunt) then
 		return
 	end
 	if os.clock() - (pick.born or 0) > 0.6 then
@@ -7512,8 +7723,17 @@ function NH.PB.shootStep(now)
 		PB._shootGo, PB._shootWhy = false, "no hoop found"
 		return
 	end
-	if gd > PB.ShootRange or gd < 3 then
-		PB._shootGo, PB._shootWhy = false, ("hoop is %.0f studs away, Shoot Range is %d"):format(gd, PB.ShootRange)
+	local hunt = PB.PreferThrees and PB.hunt() or nil
+	local maxR = PB.ShootRange
+	if hunt and hunt.front and hunt.behind then
+		maxR = math.max(maxR, PB.ThreeRange) -- the arc is further out than Shoot Range, so a three is allowed out to Three Range
+	end
+	if gd > maxR or gd < 3 then
+		PB._shootGo, PB._shootWhy = false, ("hoop is %.0f studs away, Shoot Range is %d"):format(gd, maxR)
+		return
+	end
+	if hunt and hunt.front and PB.ThreesOnly and not hunt.behind then
+		PB._shootGo, PB._shootWhy = false, "inside the arc, waiting to get behind it for a three"
 		return
 	end
 	local open, nearD = PB.isOpen(root)
@@ -18474,6 +18694,26 @@ local buildOK, buildErr = pcall(function()
 		end)
 		addSlider(gymPage, "Drive Mix (%)", 0, 100, 80, function(v)
 			PB.DriveMix = v / 100
+		end)
+		addToggle(gymPage, "Hunt Threes", true, function(on)
+			PB.PreferThrees = on
+			PB._hunt = nil
+		end, "with Auto Dribble on, once you are on the half of the hoop you attack it walks you to a spot just behind the three-point arc and stays out there instead of driving at the hoop. The arc is the game's own (ThreePointRule). Moves in that half are shakes and shifts, with step-backs when you are a few steps from the line")
+		addToggle(gymPage, "Threes Only (Auto Shoot)", true, function(on)
+			PB.ThreesOnly = on
+		end, "while Hunt Threes is on, Auto Shoot waits until you are behind the arc in the attacking half, so it takes threes and not twos. It also lets Auto Shoot go out to Three Range from behind the arc")
+		addSlider(gymPage, "Behind Arc (studs)", 1, 6, 2, function(v)
+			PB.ArcMargin = math.floor(v + 0.5)
+			PB._hunt = nil
+		end)
+		addSlider(gymPage, "Three Range", 34, 55, 40, function(v)
+			PB.ThreeRange = math.floor(v + 0.5)
+			PB._hunt = nil
+		end)
+		addButton(gymPage, "Three Status", function()
+			local h = PB.hunt()
+			notify("Three hunt", ("%s  |  hoop %s studs  |  frontcourt %s  behind the arc %s"):format(h.why, h.dist and ("%.0f"):format(h.dist) or "?",
+				tostring(h.front), tostring(h.behind)), Theme.Accent)
 		end)
 		addSlider(gymPage, "Dribble Range", 6, 24, 14, function(v) PB.DribbleRange = v end)
 		addSlider(gymPage, "Move Rate (ms)", 250, 1500, 450, function(v) PB.DribbleRate = v / 1000 end)
