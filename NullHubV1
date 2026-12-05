@@ -5415,6 +5415,7 @@ NH.PB = {
 	_m = {}, _hooked = {}, GreenMethod = "Release override", HoldThrough = false, _own = false, LastGreenStop = 0, LastGreenValue = nil,
 	_hl = {}, _espAt = 0, _assistAt = 0, _gv = {},
 	ContestOn = false, ContestShown = 2, _contestAt = 0,
+	AntiContest = false, AntiShots = 0, AntiStill = 0, AntiGreens = 0, _antiChar = nil,
 	GlideOn = false, GlideBoost = 30, GlideTime = 0.4, _glideFor = 0, Glides = 0, _glideWhy = "off",
 	AutoShoot = false, OpenDist = 7, ShootRange = 26, ShootCooldown = 1.5, _shootCool = 0, _shootAt = 0, _holdE = false, LastAutoShoot = "-",
 	ReboundAssist = false, SmartPass = false, PassKey = Enum.KeyCode.G, PassRange = 45, HudOn = false, _hudAt = 0, _reAt = 0,
@@ -5621,13 +5622,16 @@ function NH.PB.green()
 	if not char then
 		return
 	end
-	if PB.IgnoreContest and (char:GetAttribute("ContestScore") or 0) ~= 0 then
+	if PB.AntiContest then
+		PB.antiContest(char)
+	end
+	if (PB.IgnoreContest or PB.AntiContest) and (char:GetAttribute("ContestScore") or 0) ~= 0 then
 		char:SetAttribute("ContestScore", 0)
 	end
 	local MC = PB.player("MeterController")
-	if PB.OpenWindow and MC then
+	if (PB.OpenWindow or PB.AntiContest) and MC then
 		PB.wrap(MC, "SetGreenWindowFactor", "openWindow", function()
-			if PB.OpenWindow then
+			if PB.OpenWindow or PB.AntiContest then
 				local h = PB._hooked.openWindow
 				if h then
 					h.orig(1)
@@ -6367,6 +6371,37 @@ end
 ------------------------------------------------------------------
 -- Server verdict, stats, live HUD
 ------------------------------------------------------------------
+-- Anti contest: your client reads your character's ContestScore attribute when a shot starts and turns it into the
+-- green window size. The server sets that attribute, so it is zeroed the instant it changes (not only once per frame)
+-- and the window factor is held at full by the same hook as Always Open Green Window. Nothing is sent to the server.
+-- The server's own verdict for every shot (ShotFeedbackBroadcast) is counted below so you can see whether it still
+-- applied contest.
+function NH.PB.antiContest(char)
+	local PB = NH.PB
+	if PB._antiChar == char and PB._antiConn then
+		return
+	end
+	if PB._antiConn then
+		pcall(function()
+			PB._antiConn:Disconnect()
+		end)
+	end
+	PB._antiChar = char
+	PB._antiConn = char:GetAttributeChangedSignal("ContestScore"):Connect(function()
+		if PB.AntiContest and (char:GetAttribute("ContestScore") or 0) ~= 0 then
+			char:SetAttribute("ContestScore", 0)
+		end
+	end)
+end
+
+function NH.PB.antiText()
+	local PB = NH.PB
+	if PB.AntiShots == 0 then
+		return "no shots with Anti Contest on yet"
+	end
+	return ("%d shots  server still counted contest on %d  greens %d"):format(PB.AntiShots, PB.AntiStill, PB.AntiGreens)
+end
+
 -- ShotFeedbackBroadcast carries what the SERVER decided for every shot: Greened, Timing, ContestScore, ShotType
 function NH.PB.shotWatch()
 	local PB = NH.PB
@@ -6409,6 +6444,15 @@ function NH.PB.recordShot(d)
 		end
 	end
 	S.total += 1
+	if PB.AntiContest then
+		PB.AntiShots += 1
+		if contest >= 30 then
+			PB.AntiStill += 1
+		end
+		if greened then
+			PB.AntiGreens += 1
+		end
+	end
 	if greened then
 		S.greens += 1
 	end
@@ -6857,7 +6901,7 @@ end
 
 function NH.PB.cleanupExtra()
 	local PB = NH.PB
-	for _, k in ipairs({ "_shotConn", "_animConn" }) do
+	for _, k in ipairs({ "_shotConn", "_animConn", "_antiConn" }) do
 		if PB[k] then
 			pcall(function()
 				PB[k]:Disconnect()
@@ -6865,7 +6909,7 @@ function NH.PB.cleanupExtra()
 			PB[k] = nil
 		end
 	end
-	PB._animFor = nil
+	PB._animFor, PB._antiChar = nil, nil
 	if PB._holdE then
 		pcall(PB.keyUp, Enum.KeyCode.E)
 		PB._holdE = false
@@ -7421,7 +7465,7 @@ onCleanup(function()
 	PB.AutoGuard, PB.AutoSteal, PB.ClearLocks, PB.ESPCarrier, PB.ESPOpponents = false, false, false, false, false
 	PB.ESPBall, PB.SlowMeter, PB.MaxContest, PB.GreenEffect, PB.GreenAnimation = false, false, false, "Off", "Off"
 	PB.AutoDribble, PB.DribbleSteer, PB._steer = false, false, nil
-	PB.ReboundAssist, PB.SmartPass, PB.HudOn, PB.AutoShoot, PB.ContestOn, PB.GlideOn = false, false, false, false, false, false
+	PB.ReboundAssist, PB.SmartPass, PB.HudOn, PB.AutoShoot, PB.ContestOn, PB.GlideOn, PB.AntiContest = false, false, false, false, false, false, false
 	pcall(PB.cleanupExtra)
 	pcall(PB.clearHighlights)
 	if PB._assistConn then
@@ -17887,6 +17931,12 @@ local buildOK, buildErr = pcall(function()
 		addToggle(gymPage, "Ignore Contest Score", false, function(on)
 			PB.IgnoreContest = on
 		end, "zeroes your character's ContestScore attribute locally")
+		addToggle(gymPage, "Anti Contest", false, function(on)
+			PB.AntiContest = on
+		end, "defenders stop shrinking your green window: your ContestScore is zeroed the moment it changes and the window factor is held at full. Client side only; the Shot Stats line shows whether the server still counted contest")
+		addButton(gymPage, "Anti Contest Status", function()
+			notify("Anti Contest", PB.antiText(), Theme.Accent)
+		end)
 		addToggle(gymPage, "Ignore Stamina", false, function(on)
 			PB.IgnoreStamina = on
 		end, "StaminaController reports full stamina, speed and velocity multiplier")
