@@ -5406,6 +5406,12 @@ NH.PB = {
 	AutoBlock = false, AutoGuard = false, AutoTakeover = false, AutoSteal = false, ClearLocks = false,
 	ESPCarrier = false, ESPOpponents = false, ESPBall = false,
 	AutoDribble = false, DribbleSteer = false, DribbleRange = 14, DribbleRate = 0.45, StaminaFloor = 15, DribbleStyle = "Drive To Hoop", DriveMix = 0.8, LastPick = "-",
+	ShootMaxContest = 20, GuardMatchup = true, DriveSpeed = 8, _gp = nil, _gpAt = 0, _man = nil, _manCand = nil, _manCandAt = 0, _cv = nil, _driveUntil = 0,
+	AntiScreen = false, _screenChar = nil, _screenOrig = nil, _screenConn = nil,
+	ChainsOn = true, ChainChance = 70, _queue = nil, _chainAt = 0, _chainNext = 0, _chainCut = 0.6, _chainFin = false,
+	_hist = {}, _track = nil, LastChain = "-",
+	StepbackMode = true, StepbackShoot = true, StepbackChance = 60, MomentumPct = 60, StepbackGap = 3,
+	_sbGo = nil, _sbPending = false, _sbCombo = nil, _sbAt = 0,
 	PreferThrees = true, ThreesOnly = true, ArcMargin = 2, ThreeRange = 40, _hunt = nil, _huntAt = 0, _goals2 = {}, _goals2At = -10,
 	DribbleMode = "Spam", _path = 1, _miss = 0, Sent = 0, Reacted = 0, LastCombo = "-", _moveSeen = 0,
 	_dribbleAt = 0, _lastCombo = nil, _comboBusy = false, _steerAt = 0, _steer = nil,
@@ -5628,6 +5634,11 @@ function NH.PB.green()
 	if PB.AntiContest then
 		PB.antiContest(char)
 	end
+	if PB.AntiScreen then
+		PB.antiScreen(char)
+	elseif PB._screenChar then
+		PB.antiScreenOff()
+	end
 	if (PB.IgnoreContest or PB.AntiContest) and (char:GetAttribute("ContestScore") or 0) ~= 0 then
 		char:SetAttribute("ContestScore", 0)
 	end
@@ -5835,10 +5846,192 @@ end
 
 -- GuardingClient turns Humanoid.MoveDirection into a fixed-speed LinearVelocity (any input over 0.1 is
 -- full speed, only the direction matters), so this steers the direction and stops early to avoid overshoot.
+-- Guard the closest player. In 2v2 and 3v3 the game's own guard only ever locks onto the ball carrier. This keeps a matchup:
+-- the closest opponent to you is your man (sticky: someone else has to be clearly closer for 0.6s before it switches), and
+-- you shadow him goal-side while he is off the ball. When the carrier is your man, or is running at the hoop you defend
+-- (velocity toward it above Drive Switch Speed, or inside 22 studs of it and moving at it, or shooting), the target switches to the
+-- carrier and the game's own guard takes over. With only one opponent it always guards the carrier, as before.
+function NH.PB.guardPick()
+	local PB = NH.PB
+	local now = os.clock()
+	if PB._gp and now - PB._gpAt < 0.1 then
+		return PB._gp
+	end
+	PB._gpAt = now
+	local pick = { mode = nil, n = 0 }
+	PB._gp = pick
+	local mine, root = LocalPlayer.Character, getRoot()
+	if not (mine and root) then
+		return pick
+	end
+	local courtId = mine:GetAttribute("CourtId")
+	local list, carrier = {}, nil
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local c = plr ~= LocalPlayer and plr.Character
+		if c and PB.isOpponent(plr) and c:GetAttribute("CourtId") == courtId then
+			local hrp = c:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				local e = { plr = plr, hrp = hrp, d = PB.flat(hrp.Position - root.Position).Magnitude }
+				list[#list + 1] = e
+				if c:FindFirstChild("MainMotor") then
+					carrier = e
+				end
+			end
+		end
+	end
+	pick.n = #list
+	if #list == 0 then
+		return pick
+	end
+	table.sort(list, function(a, b)
+		return a.d < b.d
+	end)
+	local cur
+	for _, e in ipairs(list) do
+		if e.plr == PB._man then
+			cur = e
+		end
+	end
+	if not cur then
+		PB._man, PB._manCand, cur = list[1].plr, nil, list[1]
+	elseif list[1] ~= cur and list[1].d + 4 < cur.d then
+		if PB._manCand ~= list[1].plr then
+			PB._manCand, PB._manCandAt = list[1].plr, now
+		elseif now - PB._manCandAt > 0.6 then
+			PB._man, PB._manCand, cur = list[1].plr, nil, list[1]
+		end
+	else
+		PB._manCand = nil
+	end
+	pick.man, pick.manHrp, pick.carrier = cur.plr, cur.hrp, carrier
+
+	local driving = false
+	if carrier then
+		local cp = PB.flat(carrier.hrp.Position)
+		local cv = PB._cv
+		if not cv or cv.plr ~= carrier.plr then
+			cv = { plr = carrier.plr, pos = cp, t = now, vel = Vector3.new() }
+			PB._cv = cv
+		else
+			local dt = now - cv.t
+			if dt > 0.02 then
+				local raw = (cp - cv.pos) / dt
+				if raw.Magnitude > 60 then
+					raw = Vector3.new()
+				end
+				cv.vel, cv.pos, cv.t = cv.vel:Lerp(raw, 0.5), cp, now
+			end
+		end
+		local cc = carrier.hrp.Parent
+		local hoop = PB.attackDir(cc, carrier.hrp.Position)
+		local toward = hoop and cv.vel:Dot(hoop) or 0
+		local goal = PB.attackGoal(cc, carrier.hrp.Position)
+		local gd = goal and PB.flat(goal.Position - cp).Magnitude
+		if toward >= PB.DriveSpeed or (gd and gd < 22 and toward >= 3) or cc:GetAttribute("IsShooting") == true then
+			PB._driveUntil = now + 0.8 -- hold the switch for a moment so it does not flicker
+		end
+		driving = now < PB._driveUntil
+		pick.toward = toward
+	end
+	pick.driving = driving
+	if #list < 2 or (carrier and (carrier.plr == cur.plr or driving)) then
+		pick.mode = "carrier"
+	else
+		pick.mode = "man"
+	end
+	return pick
+end
+
+-- off the ball: stand goal-side of your man, a little toward the ball
+function NH.PB.guardOffBall(pick)
+	local PB = NH.PB
+	local char, hum, root = LocalPlayer.Character, getHumanoid(), getRoot()
+	if not (char and hum and root) or char:GetAttribute("BlockLocked") == true or char:GetAttribute("AnkleLocked") then
+		return
+	end
+	if PB.ManualOverride and (UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.A)
+		or UserInputService:IsKeyDown(Enum.KeyCode.S) or UserInputService:IsKeyDown(Enum.KeyCode.D)) then
+		return
+	end
+	local mh = pick.manHrp
+	if not (mh and mh.Parent) then
+		return
+	end
+	local manPos = PB.flat(mh.Position)
+	local hoop = PB.attackDir(mh.Parent, mh.Position)
+	if not hoop then
+		return
+	end
+	local aim = manPos + hoop * PB.GuardDist
+	if pick.carrier and pick.carrier.hrp.Parent then
+		local toBall = PB.flat(pick.carrier.hrp.Position) - manPos
+		if toBall.Magnitude > 1 then
+			aim += toBall.Unit * 1.0
+		end
+	end
+	local err = aim - PB.flat(root.Position)
+	if err.Magnitude < 1.0 then
+		hum:Move(Vector3.new(), false)
+		return
+	end
+	local dir = err.Unit
+	if PB.BoundsGuard then
+		dir = PB.edgeSafeDir(root.Position, dir, PB.EdgeMargin)
+	end
+	hum:Move(dir, false)
+end
+
+-- Anti Screen. An opponent's screen is carried out by one LocalScript (PBScreenContact): every Heartbeat, for each opponent
+-- whose character has PBScreening set within 2.8 studs, it shifts YOUR character's CFrame away and sets PBScreenedUntil. It
+-- skips your character entirely when your own PBScreening attribute is set. That attribute is replicated from the server, so
+-- setting it on your own character here only changes what your client sees. Only that client-side shove is stopped; if the
+-- server also stuns or plays an animation of its own for a screen, this cannot reach it.
+function NH.PB.antiScreenOff()
+	local PB = NH.PB
+	if PB._screenConn then
+		pcall(function()
+			PB._screenConn:Disconnect()
+		end)
+		PB._screenConn = nil
+	end
+	local c = PB._screenChar
+	if c and c.Parent then
+		pcall(function()
+			c:SetAttribute("PBScreening", PB._screenOrig)
+		end)
+	end
+	PB._screenChar, PB._screenOrig = nil, nil
+end
+
+function NH.PB.antiScreen(char)
+	local PB = NH.PB
+	if PB._screenChar ~= char then
+		PB.antiScreenOff()
+		PB._screenChar = char
+		PB._screenOrig = char:GetAttribute("PBScreening")
+		PB._screenConn = char:GetAttributeChangedSignal("PBScreening"):Connect(function()
+			if PB.AntiScreen and char:GetAttribute("PBScreening") ~= true then
+				char:SetAttribute("PBScreening", true)
+			end
+		end)
+	end
+	if char:GetAttribute("PBScreening") ~= true then
+		char:SetAttribute("PBScreening", true)
+	end
+end
+
 function NH.PB.guardMove()
 	local PB = NH.PB
 	local gv = PB._gv
 	local pbFlat = PB.flat
+	if PB.AutoGuard and PB.GuardMatchup then
+		local pick = PB.guardPick()
+		if pick.mode == "man" then
+			gv.carrier = nil
+			PB.guardOffBall(pick)
+			return
+		end
+	end
 	if not (PB.AutoGuard and PB.StayInFront) then
 		gv.carrier = nil
 		return
@@ -6005,6 +6198,7 @@ function NH.PB.watchAnimator()
 		end)
 		if PB.isMoveName(track.Name) or (okA and PB.isMoveName(a)) then
 			PB._moveSeen = os.clock()
+			PB._track = track
 		end
 	end)
 end
@@ -6252,23 +6446,252 @@ function NH.PB.pickDrive(nearest, mode)
 	return pick.combo
 end
 
+-- Step-back off momentum. Momentum = you are carrying speed toward the hoop you attack: your velocity along that line is at
+-- least MomentumPct of your WalkSpeed (or you are sprinting with the stick forward). Then, in the half you attack, Auto Dribble
+-- plays a step-back (X, or the snatch-back XX) StepbackChance of the time. Both moves have ShootAt = 0.2 in the game's
+-- move table, meaning a queued shot is released a fifth of the way into the animation, so the shot can follow straight away.
+function NH.PB.pickStepback(nearest)
+	local PB = NH.PB
+	local char, root, hum = LocalPlayer.Character, getRoot(), getHumanoid()
+	if not (char and root and hum) then
+		return nil
+	end
+	local h = PB.hunt()
+	if not (h.front and h.goal) then
+		return nil
+	end
+	local toHoop = PB.flat(h.goal.Position - root.Position)
+	if toHoop.Magnitude < 1 then
+		return nil
+	end
+	toHoop = toHoop.Unit
+	local v = PB.flat(root.AssemblyLinearVelocity)
+	local toward = v:Dot(toHoop)
+	local need = hum.WalkSpeed * PB.MomentumPct / 100
+	local sprint, fwd = PB.sprintState()
+	if toward < need and not (sprint and fwd and v.Magnitude >= need * 0.8) then
+		return nil
+	end
+	if math.random() * 100 >= PB.StepbackChance then
+		return nil
+	end
+	-- the move carries you backward, so the space behind you has to be court
+	if PB.BoundsGuard then
+		local gap = PB.edgeGap(root.Position - toHoop * 8)
+		if gap and gap < PB.EdgeMargin * 0.6 then
+			return nil
+		end
+	end
+	local chain = PB.pickChain(nearest, "stepback")
+	if chain then
+		return PB.startChain(chain, "stepback")
+	end
+	local pick = math.random() < 0.7 and "X" or "XX"
+	PB._lastCombo = pick
+	PB.LastPick = ("step-back off momentum (%.0f toward the hoop, %.0f needed)"):format(toward, need)
+	if PB.StepbackShoot then
+		PB._sbCombo, PB._sbPending, PB._sbAt = pick, true, os.clock()
+	end
+	return pick
+end
+
+NH.PB.MoveStop = {
+	PumpFakeL = 0.75, PumpFakeR = 0.75, SprintCrossAltL = 0.4, SprintCrossAltR = 0.4, EscapeCrossAltL = 0.6, EscapeCrossAltR = 0.6, QuickBTBL = 0.5, QuickBTBR = 0.5, EscapeTweenL = 0.8, EscapeTweenR = 0.8, EscapeCrossoverL = 0.6, EscapeCrossoverR = 0.6, EscapeHesiL = 0.5, EscapeHesiR = 0.5, SwitchL = 0.7, SwitchR = 0.7, SprintSwitchHandsL = 0.7, SprintSwitchHandsR = 0.7, StandingCrossL = 0.7, StandingCrossR = 0.7, CrossoverBackwardL = 0.6, CrossoverBackwardR = 0.6, BehindTheBackBackwardL = 0.5, BehindTheBackBackwardR = 0.5, SprintCrossL = 0.4, SprintCrossR = 0.4, ForwardCrossL = 0.5, ForwardCrossR = 0.5, BTBL = 0.5, BTBR = 0.5, SprintBTBL = 0.45, SprintBTBR = 0.45, ForwardBTBL = 0.5, ForwardBTBR = 0.5, SpinL = 0.8, SpinR = 0.8, SpinBackL = 0.8, SpinBackR = 0.8, MomentumL = 0.4, MomentumR = 0.4, HalfSpinL = 0.5, HalfSpinR = 0.5, EscapeDoubleBehindBackL = 0.8, EscapeDoubleBehindBackR = 0.8, RhythmDribbleL = 0.9, RhythmDribbleR = 0.9, StandingSpinBackL = 0.8, StandingSpinBackR = 0.8, SnatchBackL = 0.3, SnatchBackR = 0.3, StepBackL = 0.5, StepBackR = 0.5, MisDirectionBTBL = 0.6, MisDirectionBTBR = 0.6, WalkBackL = 0.6, WalkBackR = 0.6, TweenL = 0.5, TweenR = 0.5, BetweenTheLegsL = 0.6, BetweenTheLegsR = 0.6, SpeedBoostL = 0.5, SpeedBoostR = 0.5, HesiL = 0.5, HesiR = 0.5, BackHesiL = 0.5, BackHesiR = 0.5, HesiStillR = 0.5, HesiStillL = 0.5, CrossBackR = 0.8, CrossBackL = 0.8, GatherBackR = 0.5, GatherBackL = 0.5, HesiGatherR = 0.5, HesiGatherL = 0.5, BTBGatherL = 0.5, BTBGatherR = 0.5, SpinGatherL = 0.5, SpinGatherR = 0.5, PostSpinOutR = 0.8, PostSpinOutL = 0.8, PostSpinGatherR = 0.7, PostSpinGatherL = 0.7,
+}
+
+-- Move chains. Instead of one move at a time, Auto Dribble plays short sequences ("plays") built from the game's own combos, so
+-- the same move does not come back round and a defender cannot sit on one rhythm. Each play lists its combos, how much it suits a
+-- defender that is close / mid / far, and an extra weight while you sprint. A play is chosen by those weights, by what the game
+-- would really play for each combo right now (resolveMove), and by a memory of the last plays so one just used is much less
+-- likely again. The next combo goes out once the move before it has played to its StopAt point, from the game's move table.
+NH.PB.Chains = {
+	{ "Hesi Cross", { "C", "Z" }, 2, 3, 2, 1 },
+	{ "Cross Behind", { "Z", "CX" }, 2, 3, 2, 1 },
+	{ "Double Cross", { "Z", "C", "Z" }, 1, 3, 1, 1 },
+	{ "Hesi Spin", { "C", "ZZ" }, 3, 2, 1, 1 },
+	{ "Spin Behind", { "ZZ", "CX" }, 3, 2, 1, 1 },
+	{ "Escape Combo", { "ZX", "CC" }, 3, 2, 0.5, 1 },
+	{ "Between Go", { "XZ", "CX" }, 2, 2, 2, 2 },
+	{ "Momentum Cross", { "V", "Z" }, 1, 2, 3, 3 },
+	{ "Quick Triple", { "CZ", "ZC", "Z" }, 3, 2, 1, 1 },
+	{ "Snatch Reset", { "XX", "Z" }, 3, 1, 0.5, 1 },
+	{ "Triple Threat", { "ZXZ", "Z", "CX" }, 2, 2, 1, 1 },
+	{ "Rhythm Break", { "C", "C", "Z" }, 2, 3, 1, 1 },
+	{ "Long Spin", { "CXZ", "CX" }, 2, 2, 1, 1 },
+	{ "Hesi Step-Back", { "C", "X" }, 3, 3, 2, 1, "stepback" },
+	{ "Cross Step-Back", { "Z", "X" }, 3, 3, 2, 1, "stepback" },
+	{ "Behind Step-Back", { "CX", "X" }, 2, 3, 2, 1, "stepback" },
+	{ "Spin Step-Back", { "ZZ", "X" }, 3, 2, 1, 1, "stepback" },
+	{ "Snatch Step-Back", { "ZX", "XX" }, 3, 2, 1, 1, "stepback" },
+}
+
+-- how far into a move the next combo may start
+function NH.PB.cutFor(combo)
+	local PB = NH.PB
+	local sprint, fwd, back, front = PB.sprintState()
+	local name = PB.resolveMove(combo, sprint, fwd, back, front)
+	return math.clamp(name and PB.MoveStop[name] or 0.6, 0.4, 0.85)
+end
+
+function NH.PB.moveReady(cut)
+	local tr = NH.PB._track
+	if not tr then
+		return true
+	end
+	local ok, playing, len, pos = pcall(function()
+		return tr.IsPlaying, tr.Length, tr.TimePosition
+	end)
+	if not ok or not playing or not len or len <= 0 then
+		return true
+	end
+	return pos / len >= cut
+end
+
+-- mode: "drive" (everything pushes forward or sideways, ends going at the hoop), "hold" / "back" (hunting a three: neutral moves,
+-- "back" may end in a step-back), "stepback" (ends in a step-back, for the momentum step-back), nil (anything)
+function NH.PB.pickChain(nearest, mode)
+	local PB = NH.PB
+	if not PB.ChainsOn or math.random() * 100 >= PB.ChainChance then
+		return nil
+	end
+	local char, root = LocalPlayer.Character, getRoot()
+	if not (char and root) then
+		return nil
+	end
+	local hoop = PB.attackDir(char, root.Position)
+	local side = hoop and Vector3.new(-hoop.Z, 0, hoop.X)
+	local sprint, fwd, back, front = PB.sprintState()
+	local band = (not nearest or nearest >= 10) and 5 or (nearest < 5 and 3 or 4)
+	local used = {}
+	for _, n in ipairs(PB._hist) do
+		used[n] = (used[n] or 0) + 1
+	end
+	local cands, total = {}, 0
+	for _, c in ipairs(PB.Chains) do
+		local steps, fin = c[2], c[7]
+		local ok, F, R, lastF = true, 0, 0, 0
+		for i, combo in ipairs(steps) do
+			local name = PB.resolveMove(combo, sprint, fwd, back, front)
+			local v = name and PB.MoveVel[name]
+			if not v then
+				ok = false
+				break
+			end
+			local f, last = v[2], i == #steps
+			if mode == "drive" then
+				ok = f >= -0.5
+			elseif mode == "hold" then
+				ok = f >= -0.5 and f < 3
+			elseif mode == "back" then
+				ok = last and (f <= -8 or (f >= -0.5 and f < 3)) or (not last and f >= -0.5 and f < 3)
+			elseif mode == "stepback" then
+				ok = last and f <= -8 or (not last and f >= -0.5)
+			end
+			if not ok then
+				break
+			end
+			F, R, lastF = F + f, R + math.abs(v[1]), f
+		end
+		if ok and mode == "stepback" and fin ~= "stepback" then
+			ok = false
+		end
+		if ok and hoop and PB.BoundsGuard then
+			for _, sg in ipairs({ 1, -1 }) do
+				local gap = PB.edgeGap(root.Position + hoop * (F * 0.6) + side * (R * 0.6 * sg))
+				if gap and gap < PB.EdgeMargin * 0.6 then
+					ok = false
+				end
+			end
+		end
+		if ok then
+			local w = c[band] * (sprint and c[6] or 1)
+			if mode == "drive" and lastF >= 3 then
+				w *= 2 -- end going at the hoop
+			end
+			w *= 0.2 ^ (used[c[1]] or 0) -- one played recently is much less likely
+			if steps[1] == PB._lastCombo then
+				w *= 0.3
+			end
+			if w > 0 then
+				cands[#cands + 1] = { c = c, w = w }
+				total += w
+			end
+		end
+	end
+	if #cands == 0 then
+		return nil
+	end
+	local r, pick = math.random() * total, cands[1].c
+	for _, k in ipairs(cands) do
+		r -= k.w
+		if r <= 0 then
+			pick = k.c
+			break
+		end
+	end
+	table.insert(PB._hist, pick[1])
+	while #PB._hist > 6 do
+		table.remove(PB._hist, 1)
+	end
+	return pick
+end
+
+-- takes a picked play: returns its first combo and queues the rest
+function NH.PB.startChain(pick, mode)
+	local PB = NH.PB
+	local first = pick[2][1]
+	local rest = {}
+	for i = 2, #pick[2] do
+		rest[#rest + 1] = pick[2][i]
+	end
+	PB._queue = rest
+	PB._chainAt = os.clock()
+	PB._chainNext = os.clock() + 0.12 + math.random() * 0.12 -- a slightly different beat each time
+	PB._chainFin = pick[7] == "stepback"
+	PB._chainCut = PB.cutFor(first)
+	PB._lastCombo = first
+	PB.LastChain = ("%s: %s (%s)"):format(pick[1], table.concat(pick[2], " > "), mode or "any")
+	PB.LastPick = "chain " .. PB.LastChain
+	return first
+end
+
 function NH.PB.pickCombo(nearest)
 	local PB = NH.PB
 	local pool
 	local style = PB.DribbleStyle
+	if PB.StepbackMode then
+		local c = PB.pickStepback(nearest)
+		if c then
+			return c
+		end
+	end
 	if PB.PreferThrees then
 		local h = PB.hunt()
 		if h.front then
-			local c = PB.pickDrive(nearest, (not h.behind and (h.need or 99) < 14) and "back" or "hold")
+			local cm = (not h.behind and (h.need or 99) < 14) and "back" or "hold"
+			local chain = PB.pickChain(nearest, cm)
+			if chain then
+				return PB.startChain(chain, cm)
+			end
+			local c = PB.pickDrive(nearest, cm)
 			if c then
 				return c
 			end
 		end
 	end
 	if style == "Drive To Hoop" then
+		local chain = PB.pickChain(nearest, "drive")
+		if chain then
+			return PB.startChain(chain, "drive")
+		end
 		local c = PB.pickDrive(nearest)
 		if c then
 			return c
+		end
+	elseif style == "Mixed" then
+		local chain = PB.pickChain(nearest, nil)
+		if chain then
+			return PB.startChain(chain, nil)
 		end
 	end
 	if style == "Crosses only" then
@@ -6334,6 +6757,10 @@ function NH.PB.pressCombo(combo)
 					end
 				end
 			end
+			if reacted and PB._sbPending and combo == PB._sbCombo and os.clock() - PB._sbAt < 2 then
+				PB._sbGo = os.clock() -- the step-back started: Auto Shoot may now line up the shot off it
+			end
+			PB._sbPending = false
 			if reacted then
 				PB.Reacted += 1
 				PB._miss = 0
@@ -6845,12 +7272,13 @@ function NH.PB.dribbleStep()
 	end
 	if PB._shoot then
 		PB.State = "shooting"
+		PB._queue = nil
 		return -- a shot is being taken, no moves and no steering
 	end
 	local now = os.clock()
 	PB.watchAnimator()
 	if not PB.canDribble() then
-		PB._steer = nil
+		PB._steer, PB._queue = nil, nil
 		PB.State = "paused: " .. tostring(PB._why)
 		if now - (PB._whyAt or 0) > 4 and PB._why ~= PB._whyLast then
 			PB._whyAt, PB._whyLast = now, PB._why
@@ -6864,7 +7292,7 @@ function NH.PB.dribbleStep()
 	end
 	-- Auto Shoot has found you open and in range: stop moves and steering so the shot is not fighting them
 	if PB.AutoShoot and PB._shootGo then
-		PB._steer = nil
+		PB._steer, PB._queue = nil, nil
 		PB.State = "open, lining up the shot"
 		return
 	end
@@ -6879,8 +7307,27 @@ function NH.PB.dribbleStep()
 		edgeHold = changed
 	end
 
-	-- Spam mode keeps playing moves with nobody around (light crosses); Near defender waits for one
-	if PB.AutoDribble and not edgeHold and (nearest or PB.DribbleMode == "Spam") and now - PB._dribbleAt >= PB.DribbleRate and not PB._comboBusy then
+	-- a play in progress sends its next combo once the move before it has played far enough; walking toward an edge drops it
+	local q = PB._queue
+	if q and (edgeHold or not PB.AutoDribble or now - PB._chainAt > 3) then
+		PB._queue, q = nil, nil
+	end
+	if q and #q > 0 then
+		if not PB._comboBusy and now >= PB._chainNext and PB.moveReady(PB._chainCut) then
+			local c = table.remove(q, 1)
+			if #q == 0 then
+				PB._queue = nil
+				if PB._chainFin and PB.StepbackShoot then
+					PB._sbCombo, PB._sbPending, PB._sbAt = c, true, now -- the last combo is the step-back: it may be shot off
+				end
+			end
+			PB._dribbleAt = now
+			PB._chainNext = now + 0.05 + math.random() * 0.1
+			PB._chainCut = PB.cutFor(c)
+			PB.pressCombo(c)
+		end
+	elseif PB.AutoDribble and not edgeHold and (nearest or PB.DribbleMode == "Spam") and now - PB._dribbleAt >= PB.DribbleRate * (0.75 + math.random() * 0.5) and not PB._comboBusy then
+		-- Spam mode keeps playing moves with nobody around (light crosses); Near defender waits for one
 		PB._dribbleAt = now
 		PB.pressCombo(PB.pickCombo(nearest or 99))
 	end
@@ -7541,11 +7988,13 @@ function NH.PB.cleanupExtra()
 		end
 	end
 	PB._animFor, PB._antiChar = nil, nil
+	pcall(PB.antiScreenOff)
 	if PB._holdE then
 		pcall(PB.keyUp, Enum.KeyCode.E)
 		PB._holdE = false
 	end
 	PB._shoot, PB._shootGo = nil, false
+	PB._sbGo, PB._sbPending, PB._queue, PB._track = nil, false, nil, nil
 	PB.contestDestroy()
 	PB.hudDestroy()
 end
@@ -7650,6 +8099,13 @@ function NH.PB.shootStep(now)
 			return
 		end
 		if char:GetAttribute("IsShooting") ~= true then
+			-- a defender closing in while the shot is still queued behind a dribble move: let go before it starts
+			local rootNow = getRoot()
+			local pctNow = rootNow and PB.contestEstimate(rootNow)
+			if pctNow and pctNow > PB.ShootMaxContest + 10 then
+				PB.shootFinish(now, ("a defender closed in (about %d%% contest), shot cancelled before it started"):format(math.floor(pctNow + 0.5)), 0.6)
+				return
+			end
 			-- the game queues a shot until a dribble move reaches its release point, so give it a moment
 			if now - sh.t0 > 1.4 then
 				PB._shootFails += 1
@@ -7696,7 +8152,11 @@ function NH.PB.shootStep(now)
 		end
 		return
 	end
-	if not PB.AutoShoot then
+	local sb = PB._sbGo ~= nil and now - PB._sbGo < 1.0
+	if PB._sbGo and not sb then
+		PB._sbGo = nil
+	end
+	if not (PB.AutoShoot or sb) then
 		PB._shootGo = false
 		return
 	end
@@ -7723,23 +8183,62 @@ function NH.PB.shootStep(now)
 		PB._shootGo, PB._shootWhy = false, "no hoop found"
 		return
 	end
-	local hunt = PB.PreferThrees and PB.hunt() or nil
+	local hunt = (PB.PreferThrees or sb) and PB.hunt() or nil
+	-- a step-back moves you about 6 studs away from the hoop (estimate), so the shot is judged from where you will land
+	local gdE, behindE = gd, hunt and hunt.behind
+	if sb then
+		local hd = PB.attackDir(char, root.Position)
+		if hd then
+			gdE = gd + 6
+			if hunt and hunt.goal then
+				local t = PB.isThree(root.Position - hd * 6, hunt.goal)
+				if t ~= nil then
+					behindE = t
+				end
+			end
+		end
+	end
 	local maxR = PB.ShootRange
-	if hunt and hunt.front and hunt.behind then
+	if hunt and hunt.front and behindE then
 		maxR = math.max(maxR, PB.ThreeRange) -- the arc is further out than Shoot Range, so a three is allowed out to Three Range
 	end
-	if gd > maxR or gd < 3 then
-		PB._shootGo, PB._shootWhy = false, ("hoop is %.0f studs away, Shoot Range is %d"):format(gd, maxR)
+	if gdE > maxR or gd < 3 then
+		PB._shootGo, PB._shootWhy = false, ("hoop is %.0f studs away, Shoot Range is %d"):format(gdE, maxR)
 		return
 	end
-	if hunt and hunt.front and PB.ThreesOnly and not hunt.behind then
+	if hunt and hunt.front and PB.PreferThrees and PB.ThreesOnly and not behindE then
 		PB._shootGo, PB._shootWhy = false, "inside the arc, waiting to get behind it for a three"
 		return
 	end
-	local open, nearD = PB.isOpen(root)
-	if not open then
-		PB._shootGo, PB._shootWhy = false, ("defender %.1f studs away, Open Distance is %d"):format(nearD or 0, PB.OpenDist)
-		return
+	if sb then
+		-- the step-back makes the space itself; only a defender already on top of you stops the shot
+		local d1 = PB.defenders(30)[1]
+		if d1 and d1.dist < PB.StepbackGap then
+			PB._shootGo, PB._shootWhy = false, ("defender %.1f studs away, Step-Back Min Gap is %d"):format(d1.dist, PB.StepbackGap)
+			return
+		end
+	else
+		local open, nearD = PB.isOpen(root)
+		if not open then
+			PB._shootGo, PB._shootWhy = false, ("defender %.1f studs away, Open Distance is %d"):format(nearD or 0, PB.OpenDist)
+			return
+		end
+	end
+	do
+		-- Open Distance only looks at distance; this also counts how the defender is positioned (behind you, facing away)
+		-- using the game's own contest distances, judged from where a step-back would put you
+		local at = root.Position
+		if sb then
+			local hd = PB.attackDir(char, root.Position)
+			if hd then
+				at = root.Position - hd * 6
+			end
+		end
+		local pct = PB.contestEstimate(root, at)
+		if pct and pct > PB.ShootMaxContest then
+			PB._shootGo, PB._shootWhy = false, ("contest about %d%% is over Max Contest %d%%"):format(math.floor(pct + 0.5), PB.ShootMaxContest)
+			return
+		end
 	end
 	if now < PB._shootBack then
 		PB._shootGo, PB._shootWhy = false, "backing off after failed starts"
@@ -7749,7 +8248,8 @@ function NH.PB.shootStep(now)
 	if PB.keyDown(Enum.KeyCode.E) then
 		PB._holdE = true
 		PB._shoot = { t0 = now }
-		PB.LastAutoShoot = ("shooting from %.0f studs, open"):format(gd)
+		PB.LastAutoShoot = ("%s from %.0f studs"):format(sb and "step-back shot" or "shooting, open", gd)
+		PB._sbGo = nil
 	else
 		PB.LastAutoShoot = "could not send the shoot key"
 		PB._shootCool = now + 2
@@ -7773,7 +8273,7 @@ end
 -- a defender counts fully inside InnerDistance, fades to nothing at OuterDistance, is ignored when more than
 -- MaxHeightDifference away vertically, counts less when behind you (RearWeight) or facing away (FacingAwayWeight).
 -- The server's real number comes from defenders' hitbox time, so this is a prediction, not the server's value.
-function NH.PB.contestEstimate(root)
+function NH.PB.contestEstimate(root, atPos)
 	local PB = NH.PB
 	local SC = PB.shared("ShotContestConfig")
 	if not SC then
@@ -7785,7 +8285,7 @@ function NH.PB.contestEstimate(root)
 		return nil, nil, "ShotContestConfig is missing a distance constant"
 	end
 	local char = LocalPlayer.Character
-	local me = root.Position
+	local me = atPos or root.Position
 	local hoop = PB.attackDir(char, me)
 	local courtId = char and char:GetAttribute("CourtId")
 	local list = {}
@@ -7897,6 +8397,10 @@ function NH.PB.contestStep(now)
 			local hex = PB.contestColor(pct):ToHex()
 			local lines = { ('<font size="24" color="#%s">%d%% CONTEST</font>%s'):format(hex, math.floor(pct + 0.5),
 				noGreen and ' <font size="13" color="#EB4040">no green</font>' or "") }
+			local gc = char:GetAttribute("ContestScore")
+			if type(gc) == "number" and gc > 0 then
+				lines[#lines + 1] = ('<font size="13" color="#%s">game says %d%%</font>'):format(PB.contestColor(gc):ToHex(), math.floor(gc + 0.5))
+			end
 			if #list == 0 then
 				lines[#lines + 1] = "nobody near you"
 			else
@@ -8034,7 +8538,7 @@ function NH.PB.step()
 		PB.dribbleStep()
 	end
 	PB.shotWatch()
-	if PB.AutoShoot or PB._shoot then
+	if PB.AutoShoot or PB._shoot or PB._sbGo then
 		PB.shootStep(now)
 	end
 	if PB.ReboundAssist then
@@ -8071,9 +8575,11 @@ function NH.PB.step()
 		if char and not char:FindFirstChild("MainMotor") and char:GetAttribute("IsGuarding") ~= true
 			and not char:GetAttribute("AnkleLocked") and not char:GetAttribute("BlockLocked") then
 			local holder = PB.nearestHolder(math.min(PB.GuardRange, 28))
-			if holder then
+			-- the game's guard only ever locks onto the carrier, so it is only engaged when the carrier is the target
+			local onCarrier = not PB.GuardMatchup or PB.guardPick().mode == "carrier"
+			if holder and onCarrier then
 				PB.LastGuard = now
-				LocalPlayer:SetAttribute("CheckGuardUntil", workspace:GetServerTimeNow() + PB.GuardHold)
+				LocalPlayer:SetAttribute("CheckGuardUntil", workspace:GetServerTimeNow() + (PB.GuardMatchup and math.min(PB.GuardHold, 3) or PB.GuardHold))
 			end
 		end
 	end
@@ -8162,7 +8668,7 @@ onCleanup(function()
 	PB.AutoGuard, PB.AutoSteal, PB.ClearLocks, PB.ESPCarrier, PB.ESPOpponents = false, false, false, false, false
 	PB.ESPBall, PB.SlowMeter, PB.MaxContest, PB.GreenEffect, PB.GreenAnimation = false, false, false, "Off", "Off"
 	PB.AutoDribble, PB.DribbleSteer, PB._steer = false, false, nil
-	PB.ReboundAssist, PB.SmartPass, PB.HudOn, PB.AutoShoot, PB.ContestOn, PB.GlideOn, PB.AntiContest = false, false, false, false, false, false, false
+	PB.ReboundAssist, PB.SmartPass, PB.HudOn, PB.AutoShoot, PB.ContestOn, PB.GlideOn, PB.AntiContest, PB.AntiScreen = false, false, false, false, false, false, false, false
 	pcall(PB.cleanupExtra)
 	pcall(PB.clearHighlights)
 	if PB._assistConn then
@@ -18643,6 +19149,27 @@ local buildOK, buildErr = pcall(function()
 		addToggle(gymPage, "Auto Guard Ball Carrier", false, function(on)
 			PB.AutoGuard = on
 		end, "guards the nearest opponent holding the ball (never a teammate)")
+		addToggle(gymPage, "Guard Closest Player (2v2 / 3v3)", true, function(on)
+			PB.GuardMatchup = on
+			PB._man, PB._manCand, PB._gp = nil, nil, nil
+		end, "with Auto Guard on and two or more opponents, you guard the opponent closest to you (sticky) and shadow him goal-side instead of chasing whoever has the ball. When your man has the ball, or the carrier is running at the hoop you defend or shooting, it switches to the carrier and the game's guard takes over. In 1v1 it always guards the carrier")
+		addSlider(gymPage, "Drive Switch Speed", 4, 14, 8, function(v)
+			PB.DriveSpeed = v
+		end)
+		addButton(gymPage, "Guard Status", function()
+			local pk = PB.guardPick()
+			local function nm(plr)
+				return plr and plr.DisplayName or "-"
+			end
+			notify("Guard", ("%s  |  opponents %d  man %s  carrier %s  driving %s (%.1f toward hoop)"):format(tostring(pk.mode), pk.n, nm(pk.man),
+				nm(pk.carrier and pk.carrier.plr), tostring(pk.driving), pk.toward or 0), Theme.Accent)
+		end)
+		addToggle(gymPage, "Anti Screen", false, function(on)
+			PB.AntiScreen = on
+			if not on then
+				PB.antiScreenOff()
+			end
+		end, "an opponent's screen normally shoves your character back from your own client. This stops that shove by flagging your own character as screening on your client only. If the server also plays a stun or animation for a screen, this does not reach it")
 		addToggle(gymPage, "Stay In Front Of Carrier", false, function(on)
 			PB.StayInFront = on
 			PB._gv.carrier = nil
@@ -18695,6 +19222,17 @@ local buildOK, buildErr = pcall(function()
 		addSlider(gymPage, "Drive Mix (%)", 0, 100, 80, function(v)
 			PB.DriveMix = v / 100
 		end)
+		addToggle(gymPage, "Move Chains", true, function(on)
+			PB.ChainsOn = on
+			PB._queue = nil
+		end, "Auto Dribble plays short sequences of moves (hesi into cross, spin into behind-the-back, cross into step-back, and so on) instead of one move at a time. Each play is picked by how close the defender is, whether you are sprinting, and what it played recently, so it does not repeat. The next move starts once the one before it has played far enough. Works with Drive To Hoop, Hunt Threes and the momentum step-back")
+		addSlider(gymPage, "Chain Chance (%)", 0, 100, 70, function(v)
+			PB.ChainChance = v
+		end)
+		addButton(gymPage, "Chain Status", function()
+			notify("Chains", ("last play %s  |  recent %s  |  queued %d"):format(PB.LastChain, #PB._hist > 0 and table.concat(PB._hist, ", ") or "-",
+				PB._queue and #PB._queue or 0), Theme.Accent)
+		end)
 		addToggle(gymPage, "Hunt Threes", true, function(on)
 			PB.PreferThrees = on
 			PB._hunt = nil
@@ -18709,6 +19247,22 @@ local buildOK, buildErr = pcall(function()
 		addSlider(gymPage, "Three Range", 34, 55, 40, function(v)
 			PB.ThreeRange = math.floor(v + 0.5)
 			PB._hunt = nil
+		end)
+		addToggle(gymPage, "Step-Back On Momentum", true, function(on)
+			PB.StepbackMode = on
+		end, "with Auto Dribble on, in the half you attack, while you are carrying speed toward the hoop (or sprinting with the stick forward) it plays step-backs a good share of the time to make space")
+		addToggle(gymPage, "Shoot Off The Step-Back", true, function(on)
+			PB.StepbackShoot = on
+			PB._sbGo, PB._sbPending = nil, false
+		end, "right after it plays a step-back, holds the shoot key and lets go in the green window, so the step-back becomes a step-back jumper. Judged from where you will land: needs to be in range, behind the arc if Threes Only is on, and no defender closer than Step-Back Min Gap. Works without Auto Shoot turned on")
+		addSlider(gymPage, "Step-Back Chance (%)", 10, 100, 60, function(v)
+			PB.StepbackChance = v
+		end)
+		addSlider(gymPage, "Momentum (% of speed)", 30, 100, 60, function(v)
+			PB.MomentumPct = v
+		end)
+		addSlider(gymPage, "Step-Back Min Gap", 1, 8, 3, function(v)
+			PB.StepbackGap = math.floor(v + 0.5)
 		end)
 		addButton(gymPage, "Three Status", function()
 			local h = PB.hunt()
@@ -18809,6 +19363,9 @@ local buildOK, buildErr = pcall(function()
 		end, "while you hold the ball inside Shoot Range and nobody is within Open Distance (now or half a second from now), it holds the shoot key and lets go inside the green window. Works with Auto Dribble: the moves keep playing until you are open, then the shot takes over and the moves pause until it is out")
 		addSlider(gymPage, "Open Distance", 3, 15, 7, function(v)
 			PB.OpenDist = v
+		end)
+		addSlider(gymPage, "Max Contest To Shoot (%)", 0, 100, 20, function(v)
+			PB.ShootMaxContest = math.floor(v + 0.5)
 		end)
 		addSlider(gymPage, "Shoot Range", 10, 45, 26, function(v)
 			PB.ShootRange = v
