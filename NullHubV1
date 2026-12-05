@@ -5414,6 +5414,9 @@ NH.PB = {
 	StealRange = 5, LastShotBlock = 0, _shotSeen = nil, _goals = {}, _goalsAt = 0,
 	_m = {}, _hooked = {}, GreenMethod = "Release override", HoldThrough = false, _own = false, LastGreenStop = 0, LastGreenValue = nil,
 	_hl = {}, _espAt = 0, _assistAt = 0, _gv = {},
+	ContestOn = false, ContestShown = 2, _contestAt = 0,
+	GlideOn = false, GlideBoost = 30, GlideTime = 0.4, _glideFor = 0, Glides = 0, _glideWhy = "off",
+	AutoShoot = false, OpenDist = 7, ShootRange = 26, ShootCooldown = 1.5, _shootCool = 0, _shootAt = 0, _holdE = false, LastAutoShoot = "-",
 	ReboundAssist = false, SmartPass = false, PassKey = Enum.KeyCode.G, PassRange = 45, HudOn = false, _hudAt = 0, _reAt = 0,
 	AutoRotate = false, RotateList = { "Release override", "Natural stop", "Hold value" }, _fail = 0,
 	LastShot = "no shot seen yet", Stats = { total = 0, greens = 0, byMethod = {}, byShot = {}, byContest = {} },
@@ -6297,6 +6300,9 @@ function NH.PB.dribbleStep()
 		PB._steer = nil
 		return
 	end
+	if PB._shoot then
+		return -- a shot is being taken, no moves and no steering
+	end
 	local now = os.clock()
 	PB.watchAnimator()
 	if not PB.canDribble() then
@@ -6341,7 +6347,7 @@ end
 function NH.PB.dribbleMove()
 	local PB = NH.PB
 	local pick = PB._steer
-	if not (PB.DribbleSteer and pick) then
+	if not (PB.DribbleSteer and pick) or PB._shoot then
 		return
 	end
 	local char, hum = LocalPlayer.Character, getHumanoid()
@@ -6572,6 +6578,7 @@ function NH.PB.hudUpdate(now)
 			sv = v
 		end
 	end
+	lines[#lines + 1] = ("auto shoot %s   %s"):format(PB.AutoShoot and "on" or "off", PB.LastAutoShoot)
 	lines[#lines + 1] = ("stamina %s   takeover ready %s"):format(sv and ("%.0f"):format(sv) or "?", tostring(LocalPlayer:GetAttribute("TakeoverReady")))
 	PB._hudLabel.Text = table.concat(lines, "\n")
 end
@@ -6795,6 +6802,59 @@ function NH.PB.selfTest()
 	return text
 end
 
+-- Dribble glide: for a short window after the game starts one of your dribble moves, your horizontal velocity along
+-- your move direction is lifted to WalkSpeed plus a boost that fades out. Only AssemblyLinearVelocity is written;
+-- WalkSpeed and JumpPower are read, never changed. Set (not added) each frame, so it cannot compound.
+function NH.PB.glideMove()
+	local PB = NH.PB
+	if not PB.GlideOn then
+		return
+	end
+	local char, root, hum = LocalPlayer.Character, getRoot(), getHumanoid()
+	if not (char and root and hum) or hum.Health <= 0 then
+		PB._glideWhy = "no character"
+		return
+	end
+	PB.watchAnimator()
+	local t = os.clock() - PB._moveSeen
+	if t >= PB.GlideTime then
+		PB._glideWhy = "waiting for a dribble move"
+		return
+	end
+	if hum.FloorMaterial == Enum.Material.Air then
+		PB._glideWhy = "in the air"
+		return
+	end
+	if char:GetAttribute("IsShooting") or char:GetAttribute("IsDunking") then
+		PB._glideWhy = "shooting"
+		return
+	end
+	local v = root.AssemblyLinearVelocity
+	local dir = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z)
+	if dir.Magnitude < 0.1 then
+		dir = Vector3.new(v.X, 0, v.Z)
+	end
+	if dir.Magnitude < 1 then
+		PB._glideWhy = "no movement direction"
+		return
+	end
+	dir = dir.Unit
+	local fade = (1 - t / PB.GlideTime) ^ 2
+	local target = hum.WalkSpeed + PB.GlideBoost * fade
+	local along = v:Dot(dir)
+	if target ~= target or target > 150 then
+		return
+	end
+	if PB._glideFor ~= PB._moveSeen then
+		PB._glideFor = PB._moveSeen
+		PB.Glides += 1
+	end
+	PB._glideWhy = "gliding"
+	if along < target then
+		root.AssemblyLinearVelocity = v + dir * (target - along)
+	end
+end
+
 function NH.PB.cleanupExtra()
 	local PB = NH.PB
 	for _, k in ipairs({ "_shotConn", "_animConn" }) do
@@ -6806,7 +6866,321 @@ function NH.PB.cleanupExtra()
 		end
 	end
 	PB._animFor = nil
+	if PB._holdE then
+		pcall(PB.keyUp, Enum.KeyCode.E)
+		PB._holdE = false
+	end
+	PB._shoot = nil
+	PB.contestDestroy()
 	PB.hudDestroy()
+end
+
+------------------------------------------------------------------
+-- Auto shoot when open: holds the shoot key, releases it inside the green window
+------------------------------------------------------------------
+-- hold / release one key through the same input path Auto Dribble uses
+function NH.PB.keyDown(code)
+	local PB = NH.PB
+	if PB._path == 1 then
+		local MI = PB.load("Modules", "MobileInput")
+		return MI ~= nil and type(MI.MobilePress) == "function" and (pcall(MI.MobilePress, code))
+	elseif PB._path == 2 then
+		return (pcall(function()
+			game:GetService("VirtualInputManager"):SendKeyEvent(true, code, false, game)
+		end))
+	end
+	return type(firesignal) == "function" and (pcall(firesignal, UserInputService.InputBegan,
+		{ Position = Vector3.new(), Delta = Vector3.new(), KeyCode = code, UserInputType = Enum.UserInputType.Keyboard, UserInputState = Enum.UserInputState.Begin }, false))
+end
+
+function NH.PB.keyUp(code)
+	local PB = NH.PB
+	if PB._path == 1 then
+		local MI = PB.load("Modules", "MobileInput")
+		return MI ~= nil and type(MI.MobileRelease) == "function" and (pcall(MI.MobileRelease, code))
+	elseif PB._path == 2 then
+		return (pcall(function()
+			game:GetService("VirtualInputManager"):SendKeyEvent(false, code, false, game)
+		end))
+	end
+	return type(firesignal) == "function" and (pcall(firesignal, UserInputService.InputEnded,
+		{ Position = Vector3.new(), Delta = Vector3.new(), KeyCode = code, UserInputType = Enum.UserInputType.Keyboard, UserInputState = Enum.UserInputState.End }, false))
+end
+
+-- flat distance from a position to the hoop being attacked
+function NH.PB.goalDist(char, pos)
+	local PB = NH.PB
+	PB.attackDir(char, pos) -- refreshes the goal cache when the game's own AttackGoal is not available
+	local goal
+	local TC = PB.shared("TeamCourtConfig")
+	if TC and type(TC.AttackGoal) == "function" then
+		local ok, g = pcall(TC.AttackGoal, char)
+		if ok and typeof(g) == "Instance" and g:IsA("BasePart") then
+			goal = g
+		end
+	end
+	if not goal then
+		local bestD = math.huge
+		for _, g in ipairs(PB._goals) do
+			if g.Parent then
+				local d = (g.Position - pos).Magnitude
+				if d < bestD then
+					goal, bestD = g, d
+				end
+			end
+		end
+	end
+	if not goal then
+		return nil
+	end
+	return PB.flat(goal.Position - pos).Magnitude
+end
+
+-- is nobody close enough to contest, now or a moment from now?
+function NH.PB.isOpen(root)
+	local PB = NH.PB
+	local me = PB.flat(root.Position)
+	for _, d in ipairs(PB.defenders(30)) do
+		local later = (d.pos + d.vel * 0.4 - me).Magnitude
+		if d.dist < PB.OpenDist or later < PB.OpenDist * 0.75 then
+			return false, d.dist
+		end
+	end
+	return true, nil
+end
+
+function NH.PB.shootFinish(now, why)
+	local PB = NH.PB
+	if PB._holdE then
+		PB.keyUp(Enum.KeyCode.E)
+		PB._holdE = false
+	end
+	PB._shoot = nil
+	PB._shootCool = now + PB.ShootCooldown
+	PB.LastAutoShoot = why
+end
+
+function NH.PB.shootStep(now)
+	local PB = NH.PB
+	local sh = PB._shoot
+	local char = LocalPlayer.Character
+	if sh then
+		local MC = PB.player("MeterController")
+		if not (char and MC) or not PB.AutoShoot then
+			PB.shootFinish(now, "stopped")
+			return
+		end
+		if now - sh.t0 > 3 then
+			PB.shootFinish(now, "timed out, the meter never reached the green window")
+			return
+		end
+		if char:GetAttribute("IsShooting") ~= true then
+			if now - sh.t0 > 0.7 then
+				PB.shootFinish(now, "the game did not start a shot")
+			end
+			return
+		end
+		if now - sh.t0 < 0.16 then
+			return -- letting go this early cancels the shot
+		end
+		if not MC.IsMoving() then
+			PB.shootFinish(now, "the meter stopped on its own")
+			return
+		end
+		local SC = PB.shared("ShotContestConfig")
+		local base = SC and SC.BaseGreenWindow
+		local okF, factor = pcall(MC.GetGreenWindowFactor)
+		if type(base) ~= "number" or not okF or type(factor) ~= "number" or factor <= 0 then
+			PB.shootFinish(now, "could not read the green window")
+			return
+		end
+		local window = factor * base
+		local lower = 100 - window
+		local v = MC.GetValue()
+		if v >= lower + window * 0.4 then
+			PB.shootFinish(now, ("released at %.1f, green starts at %.1f"):format(v, lower))
+		end
+		return
+	end
+	if not PB.AutoShoot or now < PB._shootCool or now - PB._shootAt < 0.1 then
+		return
+	end
+	PB._shootAt = now
+	local root = getRoot()
+	if not (char and root) then
+		return
+	end
+	if char:GetAttribute("IsShooting") == true or char:GetAttribute("IsDunking") == true then
+		return
+	end
+	if not PB.canDribble() then
+		return
+	end
+	local gd = PB.goalDist(char, root.Position)
+	if not gd or gd > PB.ShootRange or gd < 3 then
+		return
+	end
+	if not PB.isOpen(root) then
+		return
+	end
+	if PB.keyDown(Enum.KeyCode.E) then
+		PB._holdE = true
+		PB._shoot = { t0 = now }
+		PB.LastAutoShoot = ("shooting from %.0f studs, open"):format(gd)
+	else
+		PB.LastAutoShoot = "could not send the shoot key"
+		PB._shootCool = now + 2
+	end
+end
+
+------------------------------------------------------------------
+-- Contest indicator over your head
+------------------------------------------------------------------
+-- 0 is green, 50 is yellow, 100 is red
+function NH.PB.contestColor(pct)
+	local t = math.clamp(pct / 100, 0, 1)
+	local green, yellow, red = Color3.fromRGB(64, 220, 110), Color3.fromRGB(250, 214, 64), Color3.fromRGB(235, 64, 64)
+	if t < 0.5 then
+		return green:Lerp(yellow, t * 2)
+	end
+	return yellow:Lerp(red, (t - 0.5) * 2)
+end
+
+-- An ESTIMATE of how contested a shot from here would be, built from the game's own ShotContestConfig constants:
+-- a defender counts fully inside InnerDistance, fades to nothing at OuterDistance, is ignored when more than
+-- MaxHeightDifference away vertically, counts less when behind you (RearWeight) or facing away (FacingAwayWeight).
+-- The server's real number comes from defenders' hitbox time, so this is a prediction, not the server's value.
+function NH.PB.contestEstimate(root)
+	local PB = NH.PB
+	local SC = PB.shared("ShotContestConfig")
+	if not SC then
+		return nil, nil, "ShotContestConfig not found"
+	end
+	local inner, outer, maxDy, rear, away, scale = SC.InnerDistance, SC.OuterDistance, SC.MaxHeightDifference, SC.RearWeight, SC.FacingAwayWeight, SC.ContestScale
+	if not (type(inner) == "number" and type(outer) == "number" and type(maxDy) == "number" and type(rear) == "number"
+		and type(away) == "number" and type(scale) == "number") or outer <= inner then
+		return nil, nil, "ShotContestConfig is missing a distance constant"
+	end
+	local char = LocalPlayer.Character
+	local me = root.Position
+	local hoop = PB.attackDir(char, me)
+	local courtId = char and char:GetAttribute("CourtId")
+	local list = {}
+	local free = 1
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local c = plr ~= LocalPlayer and plr.Character
+		if c and PB.isOpponent(plr) and c:GetAttribute("CourtId") == courtId then
+			local hrp = c:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				local off = PB.flat(hrp.Position - me)
+				local d = off.Magnitude
+				local k = 0
+				if d > 0.01 and d < outer and math.abs(hrp.Position.Y - me.Y) <= maxDy then
+					k = math.clamp((outer - d) / (outer - inner), 0, 1)
+					local toDef = off.Unit
+					if hoop and toDef:Dot(hoop) < -0.3 then
+						k *= rear
+					end
+					local look = PB.flat(hrp.CFrame.LookVector)
+					if look.Magnitude > 0.01 and look.Unit:Dot(-toDef) < 0 then
+						k *= away
+					end
+				end
+				free *= 1 - k
+				if d < 18 then
+					list[#list + 1] = { name = plr.DisplayName, dist = d, pct = k * scale * 100 }
+				end
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.dist < b.dist
+	end)
+	return (1 - free) * scale * 100, list, nil
+end
+
+function NH.PB.contestBuild()
+	local PB = NH.PB
+	if PB._cbb and PB._cbb.Parent then
+		return
+	end
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "NullHub_Contest"
+	bb.AlwaysOnTop = true
+	bb.LightInfluence = 0
+	bb.ResetOnSpawn = false
+	bb.Size = UDim2.fromOffset(260, 84)
+	bb.StudsOffset = Vector3.new(0, 3.6, 0)
+	local lb = Instance.new("TextLabel")
+	lb.Size = UDim2.fromScale(1, 1)
+	lb.BackgroundTransparency = 1
+	lb.RichText = true
+	lb.Font = Enum.Font.GothamBold
+	lb.TextSize = 15
+	lb.TextColor3 = Color3.fromRGB(240, 240, 245)
+	lb.TextStrokeTransparency = 0.35
+	lb.Text = ""
+	lb.Parent = bb
+	pcall(function()
+		bb.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+	end)
+	if not bb.Parent then
+		bb.Parent = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	end
+	PB._cbb, PB._cbl = bb, lb
+end
+
+function NH.PB.contestDestroy()
+	local PB = NH.PB
+	if PB._cbb then
+		pcall(function()
+			PB._cbb:Destroy()
+		end)
+	end
+	PB._cbb, PB._cbl = nil, nil
+end
+
+function NH.PB.contestStep(now)
+	local PB = NH.PB
+	if not PB.ContestOn then
+		if PB._cbb then
+			PB.contestDestroy()
+		end
+		return
+	end
+	if now - PB._contestAt < 0.1 then
+		return
+	end
+	PB._contestAt = now
+	local char, root = LocalPlayer.Character, getRoot()
+	local head = char and char:FindFirstChild("Head")
+	if not (char and root and head) then
+		return
+	end
+	PB.contestBuild()
+	if not PB._cbb then
+		return
+	end
+	PB._cbb.Adornee = head
+	local pct, list, err = PB.contestEstimate(root)
+	if not pct then
+		PB._cbl.Text = tostring(err)
+		return
+	end
+	local SC = PB.shared("ShotContestConfig")
+	local noGreen = SC and type(SC.NoGreenAt) == "number" and pct >= SC.NoGreenAt
+	local hex = PB.contestColor(pct):ToHex()
+	local lines = { ('<font size="22" color="#%s">%d%% CONTEST</font>%s'):format(hex, math.floor(pct + 0.5),
+		noGreen and ' <font size="13" color="#EB4040">no green possible</font>' or "") }
+	if #list == 0 then
+		lines[#lines + 1] = "nobody near you"
+	else
+		for i = 1, math.min(#list, PB.ContestShown) do
+			local d = list[i]
+			lines[#lines + 1] = ('%s  %.1f studs  <font color="#%s">%d%%</font>'):format(d.name, d.dist, PB.contestColor(d.pct):ToHex(), math.floor(d.pct + 0.5))
+		end
+	end
+	PB._cbl.Text = table.concat(lines, "\n")
 end
 
 function NH.PB.clearHighlights()
@@ -6923,6 +7297,12 @@ function NH.PB.step()
 		PB.dribbleStep()
 	end
 	PB.shotWatch()
+	if PB.AutoShoot or PB._shoot then
+		PB.shootStep(now)
+	end
+	if PB.ContestOn or PB._cbb then
+		PB.contestStep(now)
+	end
 	if PB.ReboundAssist then
 		PB.reboundStep(now)
 	end
@@ -7027,6 +7407,7 @@ pcall(function()
 		if running then
 			pcall(NH.PB.guardMove)
 			pcall(NH.PB.dribbleMove)
+			pcall(NH.PB.glideMove)
 			pcall(NH.PB.reboundMove)
 		end
 	end)
@@ -7040,7 +7421,7 @@ onCleanup(function()
 	PB.AutoGuard, PB.AutoSteal, PB.ClearLocks, PB.ESPCarrier, PB.ESPOpponents = false, false, false, false, false
 	PB.ESPBall, PB.SlowMeter, PB.MaxContest, PB.GreenEffect, PB.GreenAnimation = false, false, false, "Off", "Off"
 	PB.AutoDribble, PB.DribbleSteer, PB._steer = false, false, nil
-	PB.ReboundAssist, PB.SmartPass, PB.HudOn = false, false, false
+	PB.ReboundAssist, PB.SmartPass, PB.HudOn, PB.AutoShoot, PB.ContestOn, PB.GlideOn = false, false, false, false, false, false
 	pcall(PB.cleanupExtra)
 	pcall(PB.clearHighlights)
 	if PB._assistConn then
@@ -12515,7 +12896,7 @@ local buildOK, buildErr = pcall(function()
 		["fight baseplate"] = { movement = "Movement", ["combat flags"] = "Combat", combat = "Combat", ["misc remote"] = "Remotes", ["admin / fly remotes"] = "Remotes" },
 		["ring farm"] = { auto = "Farming", ["one-shot"] = "Farming", ["afk / pets"] = "Idle" },
 		["fake an egg"] = { auto = "Automation", sell = "Automation", ["eggs / blocks"] = "Eggs", ["fuse / steal"] = "Eggs", progression = "Progress", misc = "Progress" },
-		["precise basketball"] = { shooting = "Shooting", meter = "Shooting", defense = "Defense", dribble = "Dribble", player = "Player", live = "Live", passing = "Passing", rebound = "Passing", takeover = "Takeover", state = "Info", notes = "Info" },
+		["precise basketball"] = { shooting = "Shooting", meter = "Shooting", defense = "Defense", dribble = "Dribble", player = "Player", live = "Live", passing = "Passing", rebound = "Passing", ["auto shoot"] = "Shooting", takeover = "Takeover", state = "Info", notes = "Info" },
 		["football fusion 3"] = { movement = "Movement", ["jump & dive"] = "Movement", catch = "Catch", defense = "Defense", ["ball carrier"] = "Carrier", quarterback = "Quarterback", uniform = "Uniform", ["live state"] = "Info", remotes = "Info", notes = "Info" },
 		["ragdoll mma"] = { status = "Overview", autofarm = "Auto", ["optional auto"] = "Auto", survive = "Combat", manual = "Combat", ["grab / throw / slam"] = "Combat", ["blatant pack"] = "Combat", field = "World", notes = "Info" },
 		["basketball"] = { offense = "Offense", defense = "Defense", movement = "Movement", ball = "Ball", probe = "Info", notes = "Info" },
@@ -17570,6 +17951,19 @@ local buildOK, buildErr = pcall(function()
 		addDropdown(gymPage, "Dribble Mode", { "Spam", "Near defender" }, 1, function(name)
 			PB.DribbleMode = name
 		end)
+		addToggle(gymPage, "Dribble Glide", false, function(on)
+			PB.GlideOn = on
+		end, "when one of your dribble moves starts, adds a fading slide boost in the direction you are moving. Writes velocity only; WalkSpeed is not touched")
+		addSlider(gymPage, "Glide Boost", 5, 60, 30, function(v)
+			PB.GlideBoost = v
+		end)
+		addSlider(gymPage, "Glide Time (ms)", 150, 900, 400, function(v)
+			PB.GlideTime = v / 1000
+		end)
+		addButton(gymPage, "Glide Status", function()
+			notify("Glide", ("%s  glides %d  boost %d  time %dms"):format(PB.GlideOn and PB._glideWhy or "off", PB.Glides, PB.GlideBoost,
+				math.floor(PB.GlideTime * 1000)), Theme.Accent)
+		end)
 		addButton(gymPage, "Dribble Status", function()
 			notify("Dribble", ("path %s  sent %d  game reacted %d  last %s  gate: %s"):format(PB.PathNames[PB._path], PB.Sent, PB.Reacted,
 				PB.LastCombo, PB.canDribble() and "ok" or tostring(PB._why)), Theme.Accent)
@@ -17620,8 +18014,46 @@ local buildOK, buildErr = pcall(function()
 			end
 		end)
 
+		addSection(gymPage, "auto shoot")
+
+		addToggle(gymPage, "Auto Shoot When Open", false, function(on)
+			PB.AutoShoot = on
+			if not on and PB._shoot then
+				PB.shootFinish(os.clock(), "turned off")
+			end
+		end, "while you hold the ball inside Shoot Range and nobody is within Open Distance (now or half a second from now), it holds the shoot key and lets go inside the green window. Works with Auto Dribble: the moves keep playing until you are open, then the shot takes over and the moves pause until it is out")
+		addSlider(gymPage, "Open Distance", 3, 15, 7, function(v)
+			PB.OpenDist = v
+		end)
+		addSlider(gymPage, "Shoot Range", 10, 45, 26, function(v)
+			PB.ShootRange = v
+		end)
+		addSlider(gymPage, "Shoot Cooldown (s)", 0.8, 4, 1.5, function(v)
+			PB.ShootCooldown = v
+		end)
+		addButton(gymPage, "Auto Shoot Status", function()
+			local char, root = LocalPlayer.Character, getRoot()
+			local gd = char and root and PB.goalDist(char, root.Position)
+			local open, nearest = false, nil
+			if root then
+				open, nearest = PB.isOpen(root)
+			end
+			notify("Auto Shoot", ("last: %s  |  hoop %s studs  open %s%s  gate: %s"):format(PB.LastAutoShoot,
+				gd and ("%.0f"):format(gd) or "?", tostring(open), nearest and (" (defender at " .. ("%.1f"):format(nearest) .. ")") or "",
+				PB.canDribble() and "ok" or tostring(PB._why)), Theme.Accent)
+		end)
+
 		addSection(gymPage, "live")
 
+		addToggle(gymPage, "Contest Indicator", false, function(on)
+			PB.ContestOn = on
+			if not on then
+				PB.contestDestroy()
+			end
+		end, "text over your head: how contested a shot from where you stand would be, green at 0% to red at 100%, plus your nearest defenders with their distance and how much each one adds. It is an estimate from the game's own contest distances, not the server's exact number")
+		addSlider(gymPage, "Defenders Shown", 1, 3, 2, function(v)
+			PB.ContestShown = math.floor(v + 0.5)
+		end)
 		addToggle(gymPage, "Live HUD", false, function(on)
 			PB.HudOn = on
 			if on then
