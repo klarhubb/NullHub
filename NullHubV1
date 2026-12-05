@@ -7266,7 +7266,17 @@ function NH.PB.shootStep(now)
 		if now - sh.t0 < 0.16 then
 			return -- letting go this early cancels the shot
 		end
-		if not MC.IsMoving() then
+		-- the game sets IsShooting at the very start but only starts the meter about 0.1s after the wind-up finishes, so
+		-- "not moving" only means "finished" once the meter has been seen moving. Before that the key stays held.
+		if MC.IsMoving() then
+			sh.moving = true
+		elseif not sh.moving then
+			if now - sh.t0 > 2 then
+				PB._shootFails += 1
+				PB.shootFinish(now, "the meter never started moving", 0.4)
+			end
+			return
+		else
 			PB.shootFinish(now, "the meter stopped on its own")
 			return
 		end
