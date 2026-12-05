@@ -5415,6 +5415,8 @@ NH.PB = {
 	_m = {}, _hooked = {}, GreenMethod = "Release override", HoldThrough = false, _own = false, LastGreenStop = 0, LastGreenValue = nil,
 	_hl = {}, _espAt = 0, _assistAt = 0, _gv = {},
 	ContestOn = false, ContestShown = 2, _contestAt = 0,
+	BoundsGuard = true, EdgeManual = false, EdgeMargin = 5, _bounds = {}, _boundsAt = -10, State = "idle",
+	_contestWhy = "off", _shootGo = false, _shootWhy = "-", _shootFails = 0, _shootBack = 0,
 	AntiContest = false, AntiShots = 0, AntiStill = 0, AntiGreens = 0, _antiChar = nil,
 	GlideOn = false, GlideBoost = 30, GlideTime = 0.4, _glideFor = 0, Glides = 0, _glideWhy = "off",
 	AutoShoot = false, OpenDist = 7, ShootRange = 26, ShootCooldown = 1.5, _shootCool = 0, _shootAt = 0, _holdE = false, LastAutoShoot = "-",
@@ -6243,6 +6245,160 @@ function NH.PB.canDribble()
 	return true
 end
 
+-- Court edges. The game keeps parts named CourtBounds on every court; its own keepInBounds clamps positions to half of
+-- the part's size minus 2, measured in the part's own space. These helpers read the same parts, so "inside" here means
+-- inside what the game treats as the court. If no such part is found nothing is restricted.
+function NH.PB.boundsParts()
+	local PB = NH.PB
+	local now = os.clock()
+	if now - PB._boundsAt < 5 then
+		return PB._bounds
+	end
+	PB._boundsAt = now
+	local list = {}
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d.Name == "CourtBounds" then
+			if d:IsA("BasePart") then
+				list[#list + 1] = d
+			else
+				for _, c in ipairs(d:GetChildren()) do
+					if c:IsA("BasePart") then
+						list[#list + 1] = c
+					end
+				end
+			end
+		end
+	end
+	PB._bounds = list
+	return list
+end
+
+-- the smallest bounds part that contains this position (with the same slack the game uses), plus the position in its space
+function NH.PB.courtAt(pos)
+	local PB = NH.PB
+	local best, bestL, bestH, bestArea
+	for _, part in ipairs(PB.boundsParts()) do
+		if part.Parent then
+			local l = part.CFrame:PointToObjectSpace(pos)
+			local h = part.Size / 2
+			if math.abs(l.X) <= h.X + 4 and math.abs(l.Z) <= h.Z + 4 and math.abs(l.Y) <= h.Y + 10 then
+				local area = h.X * h.Z
+				if not bestArea or area < bestArea then
+					best, bestL, bestH, bestArea = part, l, h, area
+				end
+			end
+		end
+	end
+	return best, bestL, bestH
+end
+
+-- studs between a position and the nearest court edge; negative once outside. nil when no court is found
+function NH.PB.edgeGap(pos)
+	local part, l, h = NH.PB.courtAt(pos)
+	if not part then
+		return nil
+	end
+	return math.min(h.X - math.abs(l.X), h.Z - math.abs(l.Z))
+end
+
+-- takes a walking direction and removes the part that points out through an edge you are within `margin` studs of.
+-- Returns the direction and whether it had to change it. Standing in a corner it slides along the edge, and if nothing
+-- is left it walks back toward the middle.
+function NH.PB.edgeSafeDir(pos, dir, margin)
+	local PB = NH.PB
+	local part, l, h = PB.courtAt(pos)
+	if not part then
+		return dir, false
+	end
+	local dl = part.CFrame:VectorToObjectSpace(dir)
+	local dx, dz = dl.X, dl.Z
+	local sx, sz = l.X >= 0 and 1 or -1, l.Z >= 0 and 1 or -1
+	local nearX, nearZ = h.X - math.abs(l.X) < margin, h.Z - math.abs(l.Z) < margin
+	local changed = false
+	if nearX and dx * sx > 0 then
+		dx, changed = 0, true
+	end
+	if nearZ and dz * sz > 0 then
+		dz, changed = 0, true
+	end
+	if not changed then
+		return dir, false
+	end
+	local v = Vector3.new(dx, 0, dz)
+	if v.Magnitude < 0.25 then
+		v = Vector3.new(nearX and -sx or 0, 0, nearZ and -sz or 0)
+	end
+	local w = part.CFrame:VectorToWorldSpace(v.Unit)
+	w = Vector3.new(w.X, 0, w.Z)
+	if w.Magnitude < 0.01 then
+		return dir, false
+	end
+	return w.Unit, true
+end
+
+function NH.PB.edgeText()
+	local PB = NH.PB
+	local root = getRoot()
+	if not root then
+		return "no character"
+	end
+	local gap = PB.edgeGap(root.Position)
+	if not gap then
+		return ("no CourtBounds part around you (%d found in the map)"):format(#PB.boundsParts())
+	end
+	return ("%.1f studs from the court edge, guard keeps %d"):format(gap, PB.EdgeMargin)
+end
+
+function NH.PB.hasBall()
+	local OB = NH.PB.player("OnBallMovement")
+	if OB and type(OB.HasBall) == "function" then
+		local ok, v = pcall(OB.HasBall)
+		return ok and v == true
+	end
+	return false
+end
+
+-- the checks the game's own shoot handler makes before it starts a shot (doShoot / shootDown): ball in hand, no bump
+-- lock, no eurostep, phase LIVE_PLAY, ReactionState Normal, not lobbing or dunking. Stamina and posting do not block a shot.
+function NH.PB.canShoot()
+	local PB = NH.PB
+	local char = LocalPlayer.Character
+	if not char then
+		return false, "no character"
+	end
+	local OB = PB.player("OnBallMovement")
+	if OB and type(OB.HasBall) == "function" then
+		local ok, v = pcall(OB.HasBall)
+		if ok and not v then
+			return false, "game says you do not have the ball"
+		end
+	end
+	if char:GetAttribute("BumpLocked") then
+		return false, "locked by BumpLocked"
+	end
+	if char:GetAttribute("IsLobbing") or char:GetAttribute("IsDunking") then
+		return false, "lobbing or dunking"
+	end
+	local rs = char:GetAttribute("ReactionState")
+	if rs ~= nil and rs ~= "Normal" then
+		return false, "ReactionState is " .. tostring(rs)
+	end
+	if LocalPlayer:GetAttribute("OneVOneResetting") then
+		return false, "ball not in play (1v1 reset)"
+	end
+	local phase = LocalPlayer:GetAttribute("FullCourtPhase")
+	if phase ~= nil and phase ~= "LIVE_PLAY" then
+		return false, "phase " .. tostring(phase)
+	end
+	if OB and type(OB.IsEurostepActive) == "function" then
+		local ok, v = pcall(OB.IsEurostepActive)
+		if ok and v then
+			return false, "eurostep is active"
+		end
+	end
+	return true, "ok"
+end
+
 -- twelve directions around you; each scores by how far the nearest defender would be from that spot a moment later,
 -- with a small pull toward the hoop, and is rejected if there is no floor there or a wall in the way
 function NH.PB.bestSpace(root, defenders, hoopDir)
@@ -6282,6 +6438,12 @@ function NH.PB.bestSpace(root, defenders, hoopDir)
 		if hoopDir then
 			score = score + math.max(dir:Dot(hoopDir), 0) * 2.5
 		end
+		local gapNear, gapFar = PB.edgeGap(root.Position + dir * 3.5), PB.edgeGap(pt)
+		if PB.BoundsGuard and ((gapNear and gapNear < PB.EdgeMargin * 0.6) or (gapFar and gapFar < PB.EdgeMargin)) then
+			score = -1
+		elseif gapFar then
+			score = score + math.min(gapFar, 20) * 0.05
+		end
 		local floorHit = workspace:Raycast(pt + Vector3.new(0, 6, 0), Vector3.new(0, -16, 0), params)
 		if not floorHit then
 			score = -1
@@ -6302,15 +6464,18 @@ function NH.PB.dribbleStep()
 	local PB = NH.PB
 	if not (PB.AutoDribble or PB.DribbleSteer) then
 		PB._steer = nil
+		PB.State = "off"
 		return
 	end
 	if PB._shoot then
+		PB.State = "shooting"
 		return -- a shot is being taken, no moves and no steering
 	end
 	local now = os.clock()
 	PB.watchAnimator()
 	if not PB.canDribble() then
 		PB._steer = nil
+		PB.State = "paused: " .. tostring(PB._why)
 		if now - (PB._whyAt or 0) > 4 and PB._why ~= PB._whyLast then
 			PB._whyAt, PB._whyLast = now, PB._why
 			notify("Auto Dribble paused", tostring(PB._why), Theme.Warn)
@@ -6321,17 +6486,32 @@ function NH.PB.dribbleStep()
 	if not root then
 		return
 	end
+	-- Auto Shoot has found you open and in range: stop moves and steering so the shot is not fighting them
+	if PB.AutoShoot and PB._shootGo then
+		PB._steer = nil
+		PB.State = "open, lining up the shot"
+		return
+	end
 	local defs = PB.defenders(PB.DribbleRange)
 	local nearest = defs[1] and defs[1].dist
 
+	-- walking toward a court edge: no flashy moves (they shift you) until you are heading back in
+	local hum = getHumanoid()
+	local edgeHold = false
+	if PB.BoundsGuard and hum and hum.MoveDirection.Magnitude > 0.1 then
+		local _, changed = PB.edgeSafeDir(root.Position, hum.MoveDirection, PB.EdgeMargin * 0.7)
+		edgeHold = changed
+	end
+
 	-- Spam mode keeps playing moves with nobody around (light crosses); Near defender waits for one
-	if PB.AutoDribble and (nearest or PB.DribbleMode == "Spam") and now - PB._dribbleAt >= PB.DribbleRate and not PB._comboBusy then
+	if PB.AutoDribble and not edgeHold and (nearest or PB.DribbleMode == "Spam") and now - PB._dribbleAt >= PB.DribbleRate and not PB._comboBusy then
 		PB._dribbleAt = now
 		PB.pressCombo(PB.pickCombo(nearest or 99))
 	end
 
 	if not nearest then
 		PB._steer = nil
+		PB.State = edgeHold and "near the court edge, holding moves" or (PB.AutoDribble and "dribbling, nobody near" or "no defender near")
 		return
 	end
 	if PB.DribbleSteer and now - PB._steerAt >= 0.2 then
@@ -6339,30 +6519,73 @@ function NH.PB.dribbleStep()
 		local hoop = PB.attackDir(LocalPlayer.Character, root.Position)
 		local dir, score = PB.bestSpace(root, defs, hoop)
 		local old = PB._steer
-		if dir and (not old or score > old.score * 1.15 + 0.5) then
-			PB._steer = { dir = dir, score = score }
-		elseif old then
-			old.score = old.score * 0.9 -- let an old choice fade so it can be replaced
+		if dir and score and score > 0 then
+			if not old or score > old.score * 1.15 + 0.5 then
+				PB._steer = { dir = dir, score = score, born = now }
+			elseif old then
+				old.score = old.score * 0.9 -- let an old choice fade so it can be replaced
+				old.born = now
+			end
+		else
+			PB._steer = nil -- nowhere safe to go
 		end
+	end
+	if edgeHold then
+		PB.State = "near the court edge, holding moves"
+	elseif PB._steer then
+		PB.State = ("steering away from a defender %.1f studs off"):format(nearest)
+	elseif PB.DribbleSteer then
+		PB.State = "no safe space to steer to"
+	else
+		PB.State = ("dribbling, defender %.1f studs off"):format(nearest)
 	end
 end
 
--- carries the steering out every frame, after the game's own movement input
+-- carries the steering out every frame, after the game's own movement input. A steer older than 0.6s is dropped, and the
+-- direction is trimmed so it never walks you out through a court edge
 function NH.PB.dribbleMove()
 	local PB = NH.PB
 	local pick = PB._steer
 	if not (PB.DribbleSteer and pick) or PB._shoot then
 		return
 	end
-	local char, hum = LocalPlayer.Character, getHumanoid()
-	if not (char and hum) or char:GetAttribute("IsGuarding") == true then
+	if os.clock() - (pick.born or 0) > 0.6 then
+		PB._steer = nil
+		return
+	end
+	local char, hum, root = LocalPlayer.Character, getHumanoid(), getRoot()
+	if not (char and hum and root) or char:GetAttribute("IsGuarding") == true then
 		return
 	end
 	if PB.ManualOverride and (UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.A)
 		or UserInputService:IsKeyDown(Enum.KeyCode.S) or UserInputService:IsKeyDown(Enum.KeyCode.D)) then
 		return
 	end
-	hum:Move(pick.dir, false)
+	local dir = pick.dir
+	if PB.BoundsGuard then
+		dir = PB.edgeSafeDir(root.Position, dir, PB.EdgeMargin)
+	end
+	hum:Move(dir, false)
+end
+
+-- optional: while you hold the ball, your own walking direction is trimmed the same way near a court edge
+function NH.PB.edgeGuardMove()
+	local PB = NH.PB
+	if not (PB.BoundsGuard and PB.EdgeManual) or PB._steer then
+		return
+	end
+	local hum, root = getHumanoid(), getRoot()
+	if not (hum and root) or not PB.hasBall() then
+		return
+	end
+	local md = hum.MoveDirection
+	if md.Magnitude < 0.1 then
+		return
+	end
+	local safe, changed = PB.edgeSafeDir(root.Position, md, PB.EdgeMargin * 0.7)
+	if changed then
+		hum:Move(safe, false)
+	end
 end
 
 ------------------------------------------------------------------
@@ -6622,7 +6845,8 @@ function NH.PB.hudUpdate(now)
 			sv = v
 		end
 	end
-	lines[#lines + 1] = ("auto shoot %s   %s"):format(PB.AutoShoot and "on" or "off", PB.LastAutoShoot)
+	lines[#lines + 1] = ("dribble state: %s"):format(PB.State)
+	lines[#lines + 1] = ("auto shoot %s   %s   now: %s"):format(PB.AutoShoot and "on" or "off", PB.LastAutoShoot, PB._shootWhy)
 	lines[#lines + 1] = ("stamina %s   takeover ready %s"):format(sv and ("%.0f"):format(sv) or "?", tostring(LocalPlayer:GetAttribute("TakeoverReady")))
 	PB._hudLabel.Text = table.concat(lines, "\n")
 end
@@ -6883,6 +7107,13 @@ function NH.PB.glideMove()
 		return
 	end
 	dir = dir.Unit
+	if PB.BoundsGuard then
+		local _, edge = PB.edgeSafeDir(root.Position, dir, PB.EdgeMargin)
+		if edge then
+			PB._glideWhy = "court edge ahead, no boost"
+			return
+		end
+	end
 	local fade = (1 - t / PB.GlideTime) ^ 2
 	local target = hum.WalkSpeed + PB.GlideBoost * fade
 	local along = v:Dot(dir)
@@ -6914,7 +7145,7 @@ function NH.PB.cleanupExtra()
 		pcall(PB.keyUp, Enum.KeyCode.E)
 		PB._holdE = false
 	end
-	PB._shoot = nil
+	PB._shoot, PB._shootGo = nil, false
 	PB.contestDestroy()
 	PB.hudDestroy()
 end
@@ -6993,14 +7224,14 @@ function NH.PB.isOpen(root)
 	return true, nil
 end
 
-function NH.PB.shootFinish(now, why)
+function NH.PB.shootFinish(now, why, cool)
 	local PB = NH.PB
 	if PB._holdE then
 		PB.keyUp(Enum.KeyCode.E)
 		PB._holdE = false
 	end
 	PB._shoot = nil
-	PB._shootCool = now + PB.ShootCooldown
+	PB._shootCool = now + (cool or PB.ShootCooldown)
 	PB.LastAutoShoot = why
 end
 
@@ -7019,8 +7250,16 @@ function NH.PB.shootStep(now)
 			return
 		end
 		if char:GetAttribute("IsShooting") ~= true then
-			if now - sh.t0 > 0.7 then
-				PB.shootFinish(now, "the game did not start a shot")
+			-- the game queues a shot until a dribble move reaches its release point, so give it a moment
+			if now - sh.t0 > 1.4 then
+				PB._shootFails += 1
+				if PB._shootFails >= 3 then
+					PB._shootFails = 0
+					PB._shootBack = now + 3
+					PB.shootFinish(now, "the game would not start a shot 3 times in a row, backing off for 3s so the moves can run", 0.4)
+				else
+					PB.shootFinish(now, "the game did not start a shot, trying again", 0.4)
+				end
 			end
 			return
 		end
@@ -7042,31 +7281,52 @@ function NH.PB.shootStep(now)
 		local lower = 100 - window
 		local v = MC.GetValue()
 		if v >= lower + window * 0.4 then
+			PB._shootFails = 0
 			PB.shootFinish(now, ("released at %.1f, green starts at %.1f"):format(v, lower))
 		end
 		return
 	end
-	if not PB.AutoShoot or now < PB._shootCool or now - PB._shootAt < 0.1 then
+	if not PB.AutoShoot then
+		PB._shootGo = false
+		return
+	end
+	if now < PB._shootCool or now - PB._shootAt < 0.1 then
 		return
 	end
 	PB._shootAt = now
 	local root = getRoot()
 	if not (char and root) then
+		PB._shootGo, PB._shootWhy = false, "no character"
 		return
 	end
 	if char:GetAttribute("IsShooting") == true or char:GetAttribute("IsDunking") == true then
+		PB._shootGo, PB._shootWhy = false, "already shooting or dunking"
 		return
 	end
-	if not PB.canDribble() then
+	local okS, whyS = PB.canShoot()
+	if not okS then
+		PB._shootGo, PB._shootWhy = false, whyS
 		return
 	end
 	local gd = PB.goalDist(char, root.Position)
-	if not gd or gd > PB.ShootRange or gd < 3 then
+	if not gd then
+		PB._shootGo, PB._shootWhy = false, "no hoop found"
 		return
 	end
-	if not PB.isOpen(root) then
+	if gd > PB.ShootRange or gd < 3 then
+		PB._shootGo, PB._shootWhy = false, ("hoop is %.0f studs away, Shoot Range is %d"):format(gd, PB.ShootRange)
 		return
 	end
+	local open, nearD = PB.isOpen(root)
+	if not open then
+		PB._shootGo, PB._shootWhy = false, ("defender %.1f studs away, Open Distance is %d"):format(nearD or 0, PB.OpenDist)
+		return
+	end
+	if now < PB._shootBack then
+		PB._shootGo, PB._shootWhy = false, "backing off after failed starts"
+		return
+	end
+	PB._shootGo, PB._shootWhy = true, "open and in range"
 	if PB.keyDown(Enum.KeyCode.E) then
 		PB._holdE = true
 		PB._shoot = { t0 = now }
@@ -7143,35 +7403,38 @@ function NH.PB.contestEstimate(root)
 	return (1 - free) * scale * 100, list, nil
 end
 
+-- a screen overlay that is moved onto your head every frame (a BillboardGui inside a hidden UI container is not drawn
+-- by some executors, a ScreenGui always is)
 function NH.PB.contestBuild()
 	local PB = NH.PB
 	if PB._cbb and PB._cbb.Parent then
 		return
 	end
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "NullHub_Contest"
-	bb.AlwaysOnTop = true
-	bb.LightInfluence = 0
-	bb.ResetOnSpawn = false
-	bb.Size = UDim2.fromOffset(260, 84)
-	bb.StudsOffset = Vector3.new(0, 3.6, 0)
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "NullHub_Contest"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 60
 	local lb = Instance.new("TextLabel")
-	lb.Size = UDim2.fromScale(1, 1)
+	lb.AnchorPoint = Vector2.new(0.5, 1)
+	lb.Size = UDim2.fromOffset(300, 96)
 	lb.BackgroundTransparency = 1
 	lb.RichText = true
 	lb.Font = Enum.Font.GothamBold
 	lb.TextSize = 15
+	lb.TextYAlignment = Enum.TextYAlignment.Bottom
 	lb.TextColor3 = Color3.fromRGB(240, 240, 245)
-	lb.TextStrokeTransparency = 0.35
+	lb.TextStrokeTransparency = 0.3
 	lb.Text = ""
-	lb.Parent = bb
+	lb.Visible = false
+	lb.Parent = gui
 	pcall(function()
-		bb.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+		gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
 	end)
-	if not bb.Parent then
-		bb.Parent = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not gui.Parent then
+		gui.Parent = LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	end
-	PB._cbb, PB._cbl = bb, lb
+	PB._cbb, PB._cbl = gui, lb
 end
 
 function NH.PB.contestDestroy()
@@ -7192,39 +7455,50 @@ function NH.PB.contestStep(now)
 		end
 		return
 	end
-	if now - PB._contestAt < 0.1 then
-		return
-	end
-	PB._contestAt = now
 	local char, root = LocalPlayer.Character, getRoot()
 	local head = char and char:FindFirstChild("Head")
 	if not (char and root and head) then
+		PB._contestWhy = "no character or head"
 		return
 	end
 	PB.contestBuild()
-	if not PB._cbb then
+	if not (PB._cbb and PB._cbl) then
+		PB._contestWhy = "could not create the overlay"
 		return
 	end
-	PB._cbb.Adornee = head
-	local pct, list, err = PB.contestEstimate(root)
-	if not pct then
-		PB._cbl.Text = tostring(err)
-		return
-	end
-	local SC = PB.shared("ShotContestConfig")
-	local noGreen = SC and type(SC.NoGreenAt) == "number" and pct >= SC.NoGreenAt
-	local hex = PB.contestColor(pct):ToHex()
-	local lines = { ('<font size="22" color="#%s">%d%% CONTEST</font>%s'):format(hex, math.floor(pct + 0.5),
-		noGreen and ' <font size="13" color="#EB4040">no green possible</font>' or "") }
-	if #list == 0 then
-		lines[#lines + 1] = "nobody near you"
-	else
-		for i = 1, math.min(#list, PB.ContestShown) do
-			local d = list[i]
-			lines[#lines + 1] = ('%s  %.1f studs  <font color="#%s">%d%%</font>'):format(d.name, d.dist, PB.contestColor(d.pct):ToHex(), math.floor(d.pct + 0.5))
+	-- the text changes ten times a second, the position follows your head every frame
+	if now - PB._contestAt >= 0.1 then
+		PB._contestAt = now
+		local pct, list, err = PB.contestEstimate(root)
+		if not pct then
+			PB._cbl.Text = tostring(err)
+		else
+			local SC = PB.shared("ShotContestConfig")
+			local noGreen = SC and type(SC.NoGreenAt) == "number" and pct >= SC.NoGreenAt
+			local hex = PB.contestColor(pct):ToHex()
+			local lines = { ('<font size="24" color="#%s">%d%% CONTEST</font>%s'):format(hex, math.floor(pct + 0.5),
+				noGreen and ' <font size="13" color="#EB4040">no green</font>' or "") }
+			if #list == 0 then
+				lines[#lines + 1] = "nobody near you"
+			else
+				for k = 1, math.min(#list, PB.ContestShown) do
+					local d = list[k]
+					lines[#lines + 1] = ('%s  %.1f studs  <font color="#%s">%d%%</font>'):format(d.name, d.dist,
+						PB.contestColor(d.pct):ToHex(), math.floor(d.pct + 0.5))
+				end
+			end
+			PB._cbl.Text = table.concat(lines, "\n")
 		end
 	end
-	PB._cbl.Text = table.concat(lines, "\n")
+	local cam = workspace.CurrentCamera
+	if not cam then
+		PB._contestWhy = "no camera"
+		return
+	end
+	local vp, onScreen = cam:WorldToViewportPoint(head.Position + Vector3.new(0, 2.6, 0))
+	PB._cbl.Visible = onScreen and vp.Z > 0
+	PB._cbl.Position = UDim2.fromOffset(vp.X, vp.Y)
+	PB._contestWhy = onScreen and "showing" or "your head is off screen"
 end
 
 function NH.PB.clearHighlights()
@@ -7344,9 +7618,6 @@ function NH.PB.step()
 	if PB.AutoShoot or PB._shoot then
 		PB.shootStep(now)
 	end
-	if PB.ContestOn or PB._cbb then
-		PB.contestStep(now)
-	end
 	if PB.ReboundAssist then
 		PB.reboundStep(now)
 	end
@@ -7452,6 +7723,13 @@ pcall(function()
 			pcall(NH.PB.guardMove)
 			pcall(NH.PB.dribbleMove)
 			pcall(NH.PB.glideMove)
+			pcall(NH.PB.edgeGuardMove)
+			if NH.PB.ContestOn or NH.PB._cbb then
+				local okC, errC = pcall(NH.PB.contestStep, os.clock())
+				if not okC then
+					NH.PB._contestWhy = "error: " .. tostring(errC)
+				end
+			end
 			pcall(NH.PB.reboundMove)
 		end
 	end)
@@ -12940,7 +13218,7 @@ local buildOK, buildErr = pcall(function()
 		["fight baseplate"] = { movement = "Movement", ["combat flags"] = "Combat", combat = "Combat", ["misc remote"] = "Remotes", ["admin / fly remotes"] = "Remotes" },
 		["ring farm"] = { auto = "Farming", ["one-shot"] = "Farming", ["afk / pets"] = "Idle" },
 		["fake an egg"] = { auto = "Automation", sell = "Automation", ["eggs / blocks"] = "Eggs", ["fuse / steal"] = "Eggs", progression = "Progress", misc = "Progress" },
-		["precise basketball"] = { shooting = "Shooting", meter = "Shooting", defense = "Defense", dribble = "Dribble", player = "Player", live = "Live", passing = "Passing", rebound = "Passing", ["auto shoot"] = "Shooting", takeover = "Takeover", state = "Info", notes = "Info" },
+		["precise basketball"] = { shooting = "Shooting", meter = "Shooting", defense = "Defense", dribble = "Dribble", player = "Player", live = "Live", passing = "Passing", rebound = "Passing", ["auto shoot"] = "Shooting", ["court edge"] = "Dribble", takeover = "Takeover", state = "Info", notes = "Info" },
 		["football fusion 3"] = { movement = "Movement", ["jump & dive"] = "Movement", catch = "Catch", defense = "Defense", ["ball carrier"] = "Carrier", quarterback = "Quarterback", uniform = "Uniform", ["live state"] = "Info", remotes = "Info", notes = "Info" },
 		["ragdoll mma"] = { status = "Overview", autofarm = "Auto", ["optional auto"] = "Auto", survive = "Combat", manual = "Combat", ["grab / throw / slam"] = "Combat", ["blatant pack"] = "Combat", field = "World", notes = "Info" },
 		["basketball"] = { offense = "Offense", defense = "Defense", movement = "Movement", ball = "Ball", probe = "Info", notes = "Info" },
@@ -18015,8 +18293,8 @@ local buildOK, buildErr = pcall(function()
 				math.floor(PB.GlideTime * 1000)), Theme.Accent)
 		end)
 		addButton(gymPage, "Dribble Status", function()
-			notify("Dribble", ("path %s  sent %d  game reacted %d  last %s  gate: %s"):format(PB.PathNames[PB._path], PB.Sent, PB.Reacted,
-				PB.LastCombo, PB.canDribble() and "ok" or tostring(PB._why)), Theme.Accent)
+			notify("Dribble", ("%s  |  path %s  sent %d  game reacted %d  last %s  gate: %s  |  %s"):format(PB.State, PB.PathNames[PB._path], PB.Sent,
+				PB.Reacted, PB.LastCombo, PB.canDribble() and "ok" or tostring(PB._why), PB.edgeText()), Theme.Accent)
 		end)
 		addButton(gymPage, "Send Test Move", function()
 			PB.testMove()
@@ -18064,6 +18342,21 @@ local buildOK, buildErr = pcall(function()
 			end
 		end)
 
+		addSection(gymPage, "court edge")
+
+		addToggle(gymPage, "Stay In Bounds", true, function(on)
+			PB.BoundsGuard = on
+		end, "Steer To Open Space, Dribble Glide and Auto Dribble's moves all stay off the court edge: steering never picks a spot near a sideline or baseline, a glide is not boosted toward one, and moves pause while you walk toward one. Reads the game's own CourtBounds parts")
+		addToggle(gymPage, "Keep Me In Bounds (manual)", false, function(on)
+			PB.EdgeManual = on
+		end, "also trims your own walking direction near a court edge while you hold the ball, so you cannot walk out by accident")
+		addSlider(gymPage, "Edge Margin", 2, 10, 5, function(v)
+			PB.EdgeMargin = math.floor(v + 0.5)
+		end)
+		addButton(gymPage, "Bounds Status", function()
+			notify("Bounds", PB.edgeText(), Theme.Accent)
+		end)
+
 		addSection(gymPage, "auto shoot")
 
 		addToggle(gymPage, "Auto Shoot When Open", false, function(on)
@@ -18088,9 +18381,10 @@ local buildOK, buildErr = pcall(function()
 			if root then
 				open, nearest = PB.isOpen(root)
 			end
-			notify("Auto Shoot", ("last: %s  |  hoop %s studs  open %s%s  gate: %s"):format(PB.LastAutoShoot,
+			local okS, whyS = PB.canShoot()
+			notify("Auto Shoot", ("last: %s  |  now: %s  |  hoop %s studs  open %s%s  game gate: %s"):format(PB.LastAutoShoot, PB._shootWhy,
 				gd and ("%.0f"):format(gd) or "?", tostring(open), nearest and (" (defender at " .. ("%.1f"):format(nearest) .. ")") or "",
-				PB.canDribble() and "ok" or tostring(PB._why)), Theme.Accent)
+				okS and "ok" or whyS), Theme.Accent)
 		end)
 
 		addSection(gymPage, "live")
@@ -18101,6 +18395,9 @@ local buildOK, buildErr = pcall(function()
 				PB.contestDestroy()
 			end
 		end, "text over your head: how contested a shot from where you stand would be, green at 0% to red at 100%, plus your nearest defenders with their distance and how much each one adds. It is an estimate from the game's own contest distances, not the server's exact number")
+		addButton(gymPage, "Contest Status", function()
+			notify("Contest", ("%s  |  overlay %s"):format(tostring(PB._contestWhy), PB._cbb and PB._cbb.Parent and "created" or "not created"), Theme.Accent)
+		end)
 		addSlider(gymPage, "Defenders Shown", 1, 3, 2, function(v)
 			PB.ContestShown = math.floor(v + 0.5)
 		end)
