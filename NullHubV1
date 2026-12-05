@@ -48,6 +48,112 @@ local Theme = {
 
 local NH = {}
 
+-- One shared remote hook for the whole hub. Every feature that rewrites an outgoing FireServer registers a handler here,
+-- so there is a single footprint instead of one hook per feature, and nothing is installed until a feature needs it.
+-- "Function" mode hooks the RemoteEvent.FireServer function itself and never touches the __namecall metamethod.
+NH.Hook = { handlers = {}, mode = "Function", state = nil, why = "not installed yet" }
+
+function NH.Hook.route(self, ...)
+	local H = NH.Hook
+	if typeof(self) ~= "Instance" then
+		return nil
+	end
+	local name = self.Name
+	for _, fn in pairs(H.handlers) do
+		local ok, a = pcall(fn, self, name, ...)
+		if ok and a then
+			return a
+		end
+	end
+	return nil
+end
+
+function NH.Hook.install()
+	local H = NH.Hook
+	if H.state ~= nil then
+		return H.state
+	end
+	if H.mode == "Off" then
+		H.why = "Remote Hook Mode is Off"
+		return false
+	end
+	H.state = false
+	local wrap = newcclosure or function(f)
+		return f
+	end
+	local isCaller = type(checkcaller) == "function" and checkcaller or function()
+		return false
+	end
+	if H.mode == "Function" then
+		if type(hookfunction) ~= "function" then
+			H.why = "this executor has no hookfunction"
+			return false
+		end
+		local ok, err = pcall(function()
+			local proto = Instance.new("RemoteEvent")
+			local fs = proto.FireServer
+			H.old = hookfunction(fs, wrap(function(self, ...)
+				if H.probing then
+					H.probeHit = true
+				end
+				if not isCaller() then
+					local a = H.route(self, ...)
+					if a then
+						return H.old(self, table.unpack(a, 1, a.n))
+					end
+				end
+				return H.old(self, ...)
+			end))
+			proto:Destroy()
+		end)
+		if not ok then
+			H.why = "hookfunction failed: " .. tostring(err)
+			return false
+		end
+		-- prove the hook really sees :FireServer calls on this executor before anything relies on it
+		local dummy = Instance.new("RemoteEvent")
+		dummy.Name = "NHProbe"
+		H.probing, H.probeHit = true, false
+		pcall(function()
+			dummy:FireServer("probe")
+		end)
+		H.probing = false
+		dummy:Destroy()
+		if not H.probeHit then
+			H.why = "hookfunction is in place but did not see :FireServer calls on this executor, so nothing can be rewritten"
+			return false
+		end
+		H.state, H.why = true, "function hook active, __namecall untouched"
+		return true
+	end
+	if not (hookmetamethod and getnamecallmethod) then
+		H.why = "this executor has no hookmetamethod"
+		return false
+	end
+	local ok = pcall(function()
+		H.old = hookmetamethod(game, "__namecall", wrap(function(self, ...)
+			local method = getnamecallmethod()
+			if (method == "FireServer" or method == "fireServer") and not isCaller() then
+				local a = H.route(self, ...)
+				if a then
+					-- the handlers made calls of their own, so the method has to be set again before the real call
+					if setnamecallmethod then
+						setnamecallmethod(method)
+					end
+					return H.old(self, table.unpack(a, 1, a.n))
+				end
+				if setnamecallmethod then
+					setnamecallmethod(method)
+				end
+			end
+			return H.old(self, ...)
+		end))
+	end)
+	H.state = ok and H.old ~= nil
+	H.why = H.state and "metamethod hook active" or "hookmetamethod failed"
+	return H.state
+end
+
 -- kit code above the UI build calls notify before the window exists; forward it once the UI registers itself
 function notify(title, body, color)
 	if NH.notify then
@@ -4314,40 +4420,27 @@ function FFKit.rewriteArgs(a)
 end
 
 -- rewrites the game's own mouse-click throw so it flies the planned arc instead of at the cursor
-function FFKit.installClickHook()
-	if FFKit._hooked ~= nil then
-		return FFKit._hooked
-	end
-	FFKit._hooked = false
-	if not (hookmetamethod and getnamecallmethod) then
-		return false
-	end
-	local wrap = newcclosure or function(f)
-		return f
-	end
-	local old
-	local ok = pcall(function()
-		old = hookmetamethod(game, "__namecall", wrap(function(self, ...)
-			local method = getnamecallmethod()
-			if (method == "FireServer" or method == "fireServer") and typeof(self) == "Instance"
-				and self.Name == "RemoteEvent" and select("#", ...) >= 4 and (...) == "Clicked" and not FFKit._sending then
-				local a = table.pack(...)
-				pcall(FFKit.captureShape, a)
-				if FFKit.QBThrow and FFKit.RewriteClick and running then
-					local okr, b = pcall(FFKit.rewriteArgs, a)
-					if okr and b then
-						return old(self, table.unpack(b, 1, b.n))
-					elseif not okr then
-						-- never swallow the game's throw: any failure here sends it exactly as the game built it
-						FFKit.LastHook = "rewrite error, your own throw was sent: " .. tostring(b)
-						task.defer(notify, "QB Aimbot", FFKit.LastHook, Theme.Warn)
-					end
-				end
+function FFKit.hookHandler(self, name, ...)
+	if name == "RemoteEvent" and select("#", ...) >= 4 and (...) == "Clicked" and not FFKit._sending then
+		local a = table.pack(...)
+		pcall(FFKit.captureShape, a)
+		if FFKit.QBThrow and FFKit.RewriteClick and running then
+			local okr, b = pcall(FFKit.rewriteArgs, a)
+			if okr and b then
+				return b
+			elseif not okr then
+				-- never swallow the game's throw: any failure here sends it exactly as the game built it
+				FFKit.LastHook = "rewrite error, your own throw was sent: " .. tostring(b)
+				task.defer(notify, "QB Aimbot", FFKit.LastHook, Theme.Warn)
 			end
-			return old(self, ...)
-		end))
-	end)
-	FFKit._hooked = ok and old ~= nil
+		end
+	end
+	return nil
+end
+
+function FFKit.installClickHook()
+	NH.Hook.handlers.ff = FFKit.hookHandler
+	FFKit._hooked = NH.Hook.install()
 	return FFKit._hooked
 end
 
@@ -5322,7 +5415,7 @@ NH.PB = {
 	_m = {}, _hooked = {}, GreenMethod = "Release override", HoldThrough = false, _own = false, LastGreenStop = 0, LastGreenValue = nil,
 	_hl = {}, _espAt = 0, _assistAt = 0, _gv = {},
 	ReboundAssist = false, SmartPass = false, PassKey = Enum.KeyCode.G, PassRange = 45, HudOn = false, _hudAt = 0, _reAt = 0,
-	AutoRotate = false, RotateList = { "Release override", "Natural stop", "Rewrite shot", "Hold value" }, _fail = 0,
+	AutoRotate = false, RotateList = { "Release override", "Natural stop", "Hold value" }, _fail = 0,
 	LastShot = "no shot seen yet", Stats = { total = 0, greens = 0, byMethod = {}, byShot = {}, byContest = {} },
 }
 
@@ -5470,66 +5563,50 @@ end
 -- one namecall hook for the two remotes whose payload the client decides:
 --   ShootEvent   {Timing, Greened, BallTrail, UnderFeet, GreenAnim, ...}
 --   ContestEvent (shooter, contest percent), sent by the DEFENDER's client from GuardContestHitbox
-function NH.PB.installHook()
+function NH.PB.hookHandler(self, name, ...)
 	local PB = NH.PB
-	if PB._shotHook ~= nil then
-		return PB._shotHook
-	end
-	PB._shotHook = false
-	if not (hookmetamethod and getnamecallmethod) then
-		return false
-	end
-	local wrapFn = newcclosure or function(f)
-		return f
-	end
-	local old
-	local ok = pcall(function()
-		old = hookmetamethod(game, "__namecall", wrapFn(function(self, ...)
-			if running then
-				local method = getnamecallmethod()
-				if (method == "FireServer" or method == "fireServer") and typeof(self) == "Instance" then
-					local name = self.Name
-					if name == "ShootEvent" then
-						local payload = (...)
-						if type(payload) == "table" and type(payload.Timing) == "number" then
-							local copy
-							if PB.AutoGreen and PB.GreenMethod == "Rewrite shot" then
-								local MC = PB.player("MeterController")
-								local SC = PB.shared("ShotContestConfig")
-								local base = SC and SC.BaseGreenWindow
-								local factor = MC and MC.GetGreenWindowFactor()
-								if type(base) == "number" and type(factor) == "number" and factor > 0 then
-									local lower = 100 - factor * base
-									copy = table.clone(payload)
-									copy.Timing = lower + (100 - lower) * (0.3 + math.random() * 0.4)
-									copy.Greened = true
-									PB.LastGreenValue = copy.Timing
-								end
-							end
-							if PB.GreenEffect ~= "Off" then
-								copy = copy or table.clone(payload)
-								copy.BallTrail, copy.UnderFeet = PB.GreenEffect, PB.GreenEffect
-							end
-							if PB.GreenAnimation ~= "Off" then
-								copy = copy or table.clone(payload)
-								copy.GreenAnim = PB.GreenAnimation
-							end
-							if copy then
-								return old(self, copy)
-							end
-						end
-					elseif name == "ContestEvent" and PB.MaxContest then
-						local who, pct = ...
-						if typeof(who) == "Instance" and type(pct) == "number" then
-							return old(self, who, math.max(pct, PB.ContestPct))
-						end
-					end
+	if name == "ShootEvent" then
+		local payload = (...)
+		if type(payload) == "table" and type(payload.Timing) == "number" then
+			local copy
+			if PB.AutoGreen and PB.GreenMethod == "Rewrite shot" then
+				local MC = PB.player("MeterController")
+				local SC = PB.shared("ShotContestConfig")
+				local base = SC and SC.BaseGreenWindow
+				local factor = MC and MC.GetGreenWindowFactor()
+				if type(base) == "number" and type(factor) == "number" and factor > 0 then
+					local lower = 100 - factor * base
+					copy = table.clone(payload)
+					copy.Timing = lower + (100 - lower) * (0.3 + math.random() * 0.4)
+					copy.Greened = true
+					PB.LastGreenValue = copy.Timing
 				end
 			end
-			return old(self, ...)
-		end))
-	end)
-	PB._shotHook = ok and old ~= nil
+			if PB.GreenEffect ~= "Off" then
+				copy = copy or table.clone(payload)
+				copy.BallTrail, copy.UnderFeet = PB.GreenEffect, PB.GreenEffect
+			end
+			if PB.GreenAnimation ~= "Off" then
+				copy = copy or table.clone(payload)
+				copy.GreenAnim = PB.GreenAnimation
+			end
+			if copy then
+				return table.pack(copy)
+			end
+		end
+	elseif name == "ContestEvent" and PB.MaxContest then
+		local who, pct = ...
+		if typeof(who) == "Instance" and type(pct) == "number" then
+			return table.pack(who, math.max(pct, PB.ContestPct))
+		end
+	end
+	return nil
+end
+
+function NH.PB.installHook()
+	local PB = NH.PB
+	NH.Hook.handlers.pb = PB.hookHandler
+	PB._shotHook = NH.Hook.install()
 	return PB._shotHook
 end
 NH.PB.installShotHook = NH.PB.installHook
@@ -6699,7 +6776,9 @@ function NH.PB.selfTest()
 		row("OnBallMovement.HasBall readable", ok, "now: " .. tostring(v))
 	end
 	row("server shot verdict connected", PB._shotConn ~= nil)
-	row("hookmetamethod", hookmetamethod ~= nil, "needed by Rewrite shot, Green Effect, Green Animation")
+	row("hookfunction", type(hookfunction) == "function", "stealthier remote hook, needed by Rewrite shot, Green Effect and Animation, Max Contest, QB click rewrite")
+	row("hookmetamethod", hookmetamethod ~= nil, "older remote hook, only used when Remote Hook Mode is Metamethod")
+	row("remote hook state", NH.Hook.state ~= false, NH.Hook.why .. " (mode " .. NH.Hook.mode .. ")")
 	row("firesignal", type(firesignal) == "function", "third dribble input path")
 	row("VirtualInputManager", (pcall(game.GetService, game, "VirtualInputManager")), "second dribble input path")
 	local char = LocalPlayer.Character
@@ -16565,7 +16644,7 @@ local buildOK, buildErr = pcall(function()
 		addToggle(ffPage, "Rewrite Mouse Click", true, function(on)
 			FFKit.RewriteClick = on
 			if on and not FFKit.installClickHook() then
-				notify("QB Aimbot", "this executor has no hookmetamethod - use the throw key", Theme.Warn)
+				notify("QB Aimbot", "the click rewrite is off: " .. NH.Hook.why .. " - the throw key still works", Theme.Warn)
 			end
 		end, "your normal click-throw flies the planned arc to the marker instead of the cursor")
 		addSlider(ffPage, "Ball Speed Per Power", 0.3, 2.5, 0.9, function(v)
@@ -17369,7 +17448,7 @@ local buildOK, buildErr = pcall(function()
 			PB.AutoGreen = on
 			if on then
 				if PB.GreenMethod == "Rewrite shot" then
-					notify("Rewrite shot", PB.installShotHook() and "ShootEvent hook installed" or "hookmetamethod missing, nothing will be rewritten", PB._shotHook and Theme.Good or Theme.Warn)
+					notify("Rewrite shot", PB.installShotHook() and "ShootEvent hook installed" or ("nothing will be rewritten: " .. NH.Hook.why), PB._shotHook and Theme.Good or Theme.Warn)
 				elseif PB.GreenMethod == "Game assist" then
 					local ok, why = PB.fireAssist()
 					notify("Game assist", why, ok and Theme.Good or Theme.Warn)
@@ -17408,14 +17487,14 @@ local buildOK, buildErr = pcall(function()
 			PB.GreenEffect = name
 			if name ~= "Off" then
 				local ok = PB.installHook()
-				notify("Green Effect", ok and ("sending " .. name .. " with every shot; the server may ignore ones you do not own") or "hookmetamethod missing", ok and Theme.Good or Theme.Warn)
+				notify("Green Effect", ok and ("sending " .. name .. " with every shot; the server may ignore ones you do not own") or ("hook not available: " .. NH.Hook.why), ok and Theme.Good or Theme.Warn)
 			end
 		end)
 		addDropdown(gymPage, "Green Animation Override", { "Off", "Default", "Night Night", "Harden", "SunsOutGunsOut", "SunsOut", "TheTruth", "Headless Showtime", "Backflip", "Formal Bow", "Dab Steps", "Baseball Hit", "Windmill" }, 1, function(name)
 			PB.GreenAnimation = name
 			if name ~= "Off" then
 				local ok = PB.installHook()
-				notify("Green Animation", ok and ("sending " .. name .. " with every shot; the server may ignore ones you do not own") or "hookmetamethod missing", ok and Theme.Good or Theme.Warn)
+				notify("Green Animation", ok and ("sending " .. name .. " with every shot; the server may ignore ones you do not own") or ("hook not available: " .. NH.Hook.why), ok and Theme.Good or Theme.Warn)
 			end
 		end)
 		addToggle(gymPage, "Auto Green Dunk", false, function(on)
@@ -17453,7 +17532,7 @@ local buildOK, buildErr = pcall(function()
 			PB.MaxContest = on
 			if on then
 				local ok = PB.installHook()
-				notify("Contest", ok and "every contest report you send is raised to the slider value" or "hookmetamethod missing", ok and Theme.Good or Theme.Warn)
+				notify("Contest", ok and "every contest report you send is raised to the slider value" or ("hook not available: " .. NH.Hook.why), ok and Theme.Good or Theme.Warn)
 			end
 		end, "each defender's client reports how contested a shot was (ContestEvent); this raises that number, so shooters you defend get a smaller green window if the server trusts it")
 		addSlider(gymPage, "Contest Report %", 40, 100, 100, function(v)
@@ -18310,6 +18389,18 @@ local buildOK, buildErr = pcall(function()
 			ok and Theme.Good or Theme.Warn)
 	end)
 
+	addSection(settingsPage, "stealth")
+	addDropdown(settingsPage, "Remote Hook Mode", { "Function (stealthier)", "Metamethod (old)", "Off" }, 1, function(name)
+		local m = string.find(name, "^Metamethod") and "Metamethod" or (name == "Off" and "Off" or "Function")
+		if NH.Hook.mode == m then
+			return
+		end
+		NH.Hook.mode = m
+		notify("Remote Hook", NH.Hook.state ~= nil and "a hook is already installed this session, so the new mode applies after you reload the hub" or ("mode set to " .. m), Theme.Accent)
+	end)
+	addButton(settingsPage, "Remote Hook Status", function()
+		notify("Remote Hook", ("mode %s   installed %s   %s"):format(NH.Hook.mode, tostring(NH.Hook.state), NH.Hook.why), Theme.Accent)
+	end)
 	addSection(settingsPage, "danger")
 
 	addButton(settingsPage, "Reset All Toggles", function()
