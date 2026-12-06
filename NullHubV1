@@ -18,31 +18,31 @@ local Mouse = LocalPlayer:GetMouse()
 
 local Theme = {
 	-- formal modern dark
-	Background   = Color3.fromRGB(13, 14, 19),
-	Panel        = Color3.fromRGB(17, 18, 25),
-	Sidebar      = Color3.fromRGB(10, 11, 15),
-	Titlebar     = Color3.fromRGB(15, 16, 22),
-	Accent       = Color3.fromRGB(108, 140, 255),
-	Accent2      = Color3.fromRGB(170, 124, 255),
-	AccentSoft   = Color3.fromRGB(84, 112, 214),
-	AccentDim    = Color3.fromRGB(46, 58, 112),
-	AccentGlow   = Color3.fromRGB(150, 176, 255),
-	Gold         = Color3.fromRGB(168, 176, 196),
+	Background   = Color3.fromRGB(8, 16, 26),
+	Panel        = Color3.fromRGB(12, 24, 38),
+	Sidebar      = Color3.fromRGB(6, 12, 20),
+	Titlebar     = Color3.fromRGB(10, 20, 32),
+	Accent       = Color3.fromRGB(0, 200, 255),
+	Accent2      = Color3.fromRGB(255, 138, 90),
+	AccentSoft   = Color3.fromRGB(0, 150, 204),
+	AccentDim    = Color3.fromRGB(10, 74, 106),
+	AccentGlow   = Color3.fromRGB(122, 226, 255),
+	Gold         = Color3.fromRGB(184, 218, 234),
 	Pine         = Color3.fromRGB(64, 140, 110),
-	Snow         = Color3.fromRGB(236, 238, 244),
-	Element      = Color3.fromRGB(21, 23, 31),
-	ElementHover = Color3.fromRGB(27, 30, 41),
-	ElementActive= Color3.fromRGB(30, 36, 58),
-	Text         = Color3.fromRGB(236, 238, 246),
-	TextDim      = Color3.fromRGB(154, 160, 176),
-	TextMute     = Color3.fromRGB(106, 113, 132),
-	Stroke       = Color3.fromRGB(38, 42, 56),
-	StrokeSoft   = Color3.fromRGB(27, 30, 40),
-	Off          = Color3.fromRGB(40, 44, 58),
+	Snow         = Color3.fromRGB(240, 251, 255),
+	Element      = Color3.fromRGB(16, 32, 50),
+	ElementHover = Color3.fromRGB(22, 44, 68),
+	ElementActive= Color3.fromRGB(14, 70, 104),
+	Text         = Color3.fromRGB(234, 246, 255),
+	TextDim      = Color3.fromRGB(150, 186, 208),
+	TextMute     = Color3.fromRGB(98, 134, 158),
+	Stroke       = Color3.fromRGB(30, 62, 90),
+	StrokeSoft   = Color3.fromRGB(20, 42, 62),
+	Off          = Color3.fromRGB(34, 58, 82),
 	Good         = Color3.fromRGB(78, 168, 128),
-	Warn         = Color3.fromRGB(210, 168, 84),
-	Danger       = Color3.fromRGB(210, 86, 96),
-	Red          = Color3.fromRGB(214, 84, 92),
+	Warn         = Color3.fromRGB(255, 196, 96),
+	Danger       = Color3.fromRGB(255, 94, 124),
+	Red          = Color3.fromRGB(255, 96, 118),
 	Warm         = Color3.fromRGB(236, 192, 110),
 }
 
@@ -156,18 +156,25 @@ end
 
 -- kit code above the UI build calls notify before the window exists; forward it once the UI registers itself
 function notify(title, body, color)
-	if NH.notify then
-		return NH.notify(title, body, color)
+	-- callbacks that run from connection threads can be refused Instance access, so messages are queued here and the
+	-- window creates them from its own render-step flusher
+	NH._nq = NH._nq or {}
+	if #NH._nq < 24 then
+		NH._nq[#NH._nq + 1] = { title, body, color }
 	end
 end
 NH.ThemePresets = {
+	["Deep Glass Black"] = { bg = Color3.fromRGB(5, 6, 8), accent = Color3.fromRGB(150, 156, 168), accent2 = Color3.fromRGB(96, 102, 114), text = Color3.fromRGB(236, 238, 242), glass = 0.3 },
+	["Deep Glass Grey"]  = { bg = Color3.fromRGB(24, 26, 30), accent = Color3.fromRGB(176, 182, 194), accent2 = Color3.fromRGB(118, 124, 136), text = Color3.fromRGB(238, 240, 244), glass = 0.32 },
+	["Obsidian"]         = { bg = Color3.fromRGB(10, 10, 12), accent = Color3.fromRGB(128, 132, 142), accent2 = Color3.fromRGB(92, 96, 106), text = Color3.fromRGB(232, 234, 238) },
+	["Graphite"]         = { bg = Color3.fromRGB(20, 21, 24), accent = Color3.fromRGB(150, 154, 164), accent2 = Color3.fromRGB(104, 108, 118), text = Color3.fromRGB(236, 238, 242) },
 	["Evergreen"]        = { bg = Color3.fromRGB(12, 20, 20), accent = Color3.fromRGB(98, 170, 128),  accent2 = Color3.fromRGB(228, 184, 106), text = Color3.fromRGB(240, 235, 224) },
 	["Candy Cane"]       = { bg = Color3.fromRGB(22, 14, 16), accent = Color3.fromRGB(214, 92, 100),  accent2 = Color3.fromRGB(244, 228, 208), text = Color3.fromRGB(246, 238, 232) },
 	["Frosted Night"]    = { bg = Color3.fromRGB(12, 16, 26), accent = Color3.fromRGB(128, 184, 232), accent2 = Color3.fromRGB(186, 168, 238), text = Color3.fromRGB(234, 242, 250) },
 	["Gingerbread"]      = { bg = Color3.fromRGB(24, 17, 13), accent = Color3.fromRGB(216, 150, 88),  accent2 = Color3.fromRGB(240, 206, 150), text = Color3.fromRGB(244, 232, 214) },
 	["Midnight Classic"] = { bg = Color3.fromRGB(13, 14, 19), accent = Color3.fromRGB(108, 140, 255), accent2 = Color3.fromRGB(170, 124, 255), text = Color3.fromRGB(236, 238, 246) },
 }
-NH.ThemePresetOrder = { "Evergreen", "Candy Cane", "Frosted Night", "Gingerbread", "Midnight Classic" }
+NH.ThemePresetOrder = { "Deep Glass Black", "Deep Glass Grey", "Obsidian", "Graphite", "Evergreen", "Candy Cane", "Frosted Night", "Gingerbread", "Midnight Classic" }
 
 function NH.themeDerive(spec)
 	local bg, ac, ac2, tx = spec.bg, spec.accent, spec.accent2, spec.text
@@ -242,6 +249,49 @@ function NH.themeRecolor(root, old)
 	end
 end
 
+function NH.glassApply(root, level)
+	level = level or 0
+	local base = {
+		Background = level, Panel = level, Sidebar = level * 0.8, Titlebar = level * 0.8,
+		Element = math.min(level + 0.12, 0.85), ElementHover = math.min(level + 0.08, 0.85),
+	}
+	local byColor = {}
+	for k, t in pairs(base) do
+		byColor[NH.themeColorKey(Theme[k])] = t
+	end
+	local n = 0
+	local function visit(d)
+		if not (d:IsA("Frame") or d:IsA("CanvasGroup") or d:IsA("ScrollingFrame") or d:IsA("TextButton") or d:IsA("TextBox")) then
+			return
+		end
+		local saved = d:GetAttribute("GlassBase")
+		if level <= 0 then
+			if saved then
+				d.BackgroundTransparency = saved
+				d:SetAttribute("GlassBase", nil)
+			end
+			return
+		end
+		local orig = saved or d.BackgroundTransparency
+		if orig > 0.2 then
+			return
+		end
+		local t = byColor[NH.themeColorKey(d.BackgroundColor3)]
+		if t then
+			if not saved then
+				d:SetAttribute("GlassBase", orig)
+			end
+			d.BackgroundTransparency = math.max(orig, t)
+			n += 1
+		end
+	end
+	visit(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		visit(d)
+	end
+	return n
+end
+
 function NH.themeApply(spec, root)
 	local old = {}
 	for k, v in pairs(Theme) do
@@ -254,7 +304,7 @@ function NH.themeApply(spec, root)
 		NH.themeRecolor(root, old)
 	end
 end
-NH.themeApply(NH.ThemePresets["Evergreen"])
+NH.themeApply(NH.ThemePresets["Deep Glass Black"])
 
 
 local Tween = {
@@ -309,6 +359,7 @@ local GAME_IDS = {
 	[8839087061] = "Fight in a Town",
 	[76205942520539] = "Ragdoll MMA",
 	[119587547774646] = "Practical Basketball",
+	[73547227876007] = "Half Punch",
 	[135911523189225] = "Car Soccer",
 	[98614543820076] = "Car Soccer",
 	[132621012627284] = "Car Soccer",
@@ -330,6 +381,7 @@ local MODE_PLACE = {
 	["Fight in a Town"] = 8839087061,
 	["Ragdoll MMA"] = 76205942520539,
 	["Practical Basketball"] = 119587547774646,
+	["Half Punch"] = 73547227876007,
 	["Car Soccer"] = 135911523189225,
 }
 
@@ -340,6 +392,12 @@ if not DetectedGame then
 	if rsEvents and rsEvents:FindFirstChild("ShootEvent") and rsEvents:FindFirstChild("DunkEvent")
 		and rsEvents:FindFirstChild("TakeoverActivateEvent") then
 		DetectedGame = "Precise Basketball"
+	end
+end
+if not DetectedGame then
+	local rsHP = game:GetService("ReplicatedStorage"):FindFirstChild("HalfPunch")
+	if rsHP and rsHP:FindFirstChild("Remotes") and rsHP:FindFirstChild("Config") then
+		DetectedGame = "Half Punch"
 	end
 end
 if not DetectedGame then
@@ -372,6 +430,8 @@ if not DetectedGame then
 	elseif string.find(gameName, "ragdoll mma", 1, true)
 		or string.find(gameName, "ragdollmma", 1, true) then
 		DetectedGame = "Ragdoll MMA"
+	elseif string.find(gameName, "half punch", 1, true) then
+		DetectedGame = "Half Punch"
 	elseif string.find(gameName, "precise basketball", 1, true) then
 		DetectedGame = "Precise Basketball"
 	elseif string.find(gameName, "practical basketball", 1, true)
@@ -4992,11 +5052,29 @@ LocalPlayer.Idled:Connect(function()
 end)
 
 
+NH.UIFont = Enum.Font.Fondamento
+NH.UIFontScale = 1.2 -- cursive reads small, so every size is scaled up
 local function Create(className, props, children)
 	local inst = Instance.new(className)
 	for key, value in pairs(props) do
 		if key ~= "Parent" then
 			inst[key] = value
+		end
+	end
+	local symbolOnly = false
+	if props.Text ~= nil then
+		local t = tostring(props.Text)
+		symbolOnly = (utf8.len(t) or 99) <= 2 and not t:find("%w")
+	end
+	if symbolOnly then
+		-- arrows and close marks stay in their old crisp font and size, the cursive face blurs them
+		if props.Font == nil then
+			inst.Font = Enum.Font.GothamBold
+		end
+	elseif className == "TextLabel" or className == "TextButton" or className == "TextBox" then
+		inst.Font = NH.UIFont -- one cursive face for every piece of hub text
+		if props.TextSize and not props.TextScaled then
+			inst.TextSize = math.clamp(math.floor(props.TextSize * NH.UIFontScale + 0.5), 8, 30)
 		end
 	end
 	for _, child in ipairs(children or {}) do
@@ -5138,7 +5216,7 @@ end
 
 local function parentUI(gui)
 	local ok = pcall(function()
-		gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+		gui.Parent = (gethui and gethui()) or LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	end)
 	if not ok or not gui.Parent then
 		gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
@@ -5400,19 +5478,1283 @@ onCleanup(function()
 	alertGui:Destroy()
 end)
 
+-- ===== Half Punch (everything below is read from Half Punch's own decompiled scripts) =====
+NH.HP = {
+	page = nil, Active = false,
+	AuraOn = false, AuraRange = 14, AuraRate = 0.26, AuraForce = 85, AuraPart = "Head", AuraPick = "Nearest", AuraEveryone = false,
+	SuperPunch = false, HandBoost = 70, Stick = false, StickDist = 3, PistolAura = false, AllIn = false,
+	FlyOn = false, SpeedOn = false, SpeedMult = 2, JumpOn = false, JumpMult = 2, StamOn = false, SizeOn = false, SizeMult = 2,
+	NoCollapse = false, AntiFreeze = false, MaxGrab = false, MaxKB = false, MaxForce = false, GodOn = false, GodReq = false,
+	SupermanOn = false, SupermanKey = Enum.KeyCode.X, DiveSpeed = 140, DiveRange = 300, DiveWhy = "-", _dive = nil, _diveEnd = 0,
+	DropOn = false, DropKey = Enum.KeyCode.Z, DropSpeed = 140, DropWhy = "-", _drop = nil, _dropEnd = 0,
+	ReachOn = false, ReachK = 2, PowerOn = false, PowerK = 2,
+	ESP = false, ESPAllies = false,
+	Fired = 0, Landed = 0, Shots = 0, LastAura = "-", PistolWhy = "-", StickWhy = "-",
+	_auraAt = 0, _pistolAt = 0, _hand = 0, _watch = {},
+	_attr = {}, _cfg = nil, _cfgWhy = "not loaded", _cfgOrig = {}, _hl = {}, _lab = {}, _gui = nil, _espAt = 0, _ray = nil,
+	Packs = {},
+}
+
+NH.HP.PackSpec = {
+	FastHits = { { "HitCooldown", "set", 0.03 }, { "BodyHitCooldown", "set", 0.03 }, { "MinHitSpeed", "set", 2 } },
+	FreeStamina = { { "ThrustCost", "set", 0 }, { "KickCost", "set", 0 }, { "JumpCost", "set", 0 }, { "SprintDrain", "set", 0 }, { "SwingStaminaBurn", "set", 0 } },
+	SlamBoost = { { "SlamWindow", "set", 5 }, { "BodyHitMinImpulse", "set", 150 } },
+	StickyGrab = { { "GrabBreakDistance", "mul", 10 }, { "GrabBreakTime", "mul", 10 }, { "GrabFighterMaxTime", "set", 60 } },
+	NoGrabWait = { { "GrabFighterCooldown", "set", 0 }, { "GrabHeldCooldown", "set", 0 } },
+	Reach = { { "ArmMinReachCm", "mul" }, { "ArmHorizontalReachCm", "mul" }, { "ArmMaxReachCm", "mul" }, { "ThrustReachCm", "mul" } },
+	SoftTouch = { { "MinHitSpeed", "set", 25 } },
+	Power = { { "ArmForce", "mul" }, { "ArmResponsiveness", "mul" }, { "ArmMaxVelocity", "mul" }, { "AimSpeedFull", "mul" }, { "AimSpeedTired", "mul" }, { "AimSpeedExhausted", "mul" } },
+}
+
+function NH.HP.hp()
+	return game:GetService("ReplicatedStorage"):FindFirstChild("HalfPunch")
+end
+
+function NH.HP.remote(name)
+	local hp = NH.HP.hp()
+	local folder = hp and hp:FindFirstChild("Remotes")
+	return folder and folder:FindFirstChild(name) or nil
+end
+
+function NH.HP.config()
+	local H = NH.HP
+	if H._cfg then
+		return H._cfg
+	end
+	local hp = H.hp()
+	local mod = hp and hp:FindFirstChild("Config")
+	if not mod then
+		H._cfgWhy = "ReplicatedStorage.HalfPunch.Config not found"
+		return nil
+	end
+	local ok, res = pcall(require, mod)
+	if ok and type(res) == "table" then
+		H._cfg, H._cfgWhy = res, "ok"
+		return res
+	end
+	H._cfgWhy = "require failed: " .. tostring(res)
+	return nil
+end
+
+function NH.HP.me()
+	local c = LocalPlayer.Character
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	local root = c and c:FindFirstChild("UpperTorso")
+	if c and hum and root and hum.Health > 0 then
+		return c, hum, root
+	end
+	return nil
+end
+
+-- same rule the game's NameTags script uses for red / blue / white
+function NH.HP.isEnemy(model, everyone)
+	if everyone then
+		return true
+	end
+	local mid = LocalPlayer:GetAttribute("HP_MatchId") or 0
+	if mid == 0 then
+		return true
+	end
+	local plr = Players:GetPlayerFromCharacter(model)
+	if not plr then
+		return true
+	end
+	if (plr:GetAttribute("HP_MatchId") or 0) ~= mid then
+		return false
+	end
+	local mine, theirs = LocalPlayer:GetAttribute("HP_Team"), plr:GetAttribute("HP_Team")
+	if mine == nil and theirs == nil then
+		return true
+	end
+	return mine ~= theirs
+end
+
+function NH.HP.fighters(enemiesOnly, everyone)
+	local out = {}
+	local mine = LocalPlayer.Character
+	for _, m in ipairs(game:GetService("CollectionService"):GetTagged("HP_Fighter")) do
+		if m ~= mine and m.Parent then
+			local h = m:FindFirstChildOfClass("Humanoid")
+			local t = m:FindFirstChild("UpperTorso")
+			if h and t and h.Health > 0 and (not enemiesOnly or NH.HP.isEnemy(m, everyone)) then
+				out[#out + 1] = m
+			end
+		end
+	end
+	return out
+end
+
+-- ===== attributes the game's own controller reads every frame =====
+function NH.HP.hold(name, value)
+	local c = LocalPlayer.Character
+	if not c then
+		return
+	end
+	local e = NH.HP._attr[name]
+	if e and e.inst ~= c then
+		e = nil
+	end
+	if not e then
+		NH.HP._attr[name] = { inst = c, val = c:GetAttribute(name) }
+	end
+	if c:GetAttribute(name) ~= value then
+		c:SetAttribute(name, value)
+	end
+end
+
+function NH.HP.release(name)
+	local e = NH.HP._attr[name]
+	NH.HP._attr[name] = nil
+	if e and e.inst and e.inst.Parent then
+		e.inst:SetAttribute(name, e.val)
+	end
+end
+
+function NH.HP.releaseAll()
+	local names = {}
+	for name in pairs(NH.HP._attr) do
+		names[#names + 1] = name
+	end
+	for _, name in ipairs(names) do
+		NH.HP.release(name)
+	end
+end
+
+function NH.HP.want(name, on, value)
+	if on then
+		NH.HP.hold(name, value)
+	elseif NH.HP._attr[name] then
+		NH.HP.release(name)
+	end
+end
+
+function NH.HP.flags()
+	local H = NH.HP
+	local C = H._cfg
+	H.want("HP_Fly", H.FlyOn or H._dive ~= nil or H._drop ~= nil, true)
+	H.want("HP_InfiniteStamina", H.StamOn or H.AllIn, true)
+	H.want("HP_SpeedMult", H.SpeedOn or H.FlyOn, H.SpeedMult)
+	H.want("HP_JumpMult", H.JumpOn, H.JumpMult)
+	H.want("HP_AdminSize", H.SizeOn, H.SizeMult)
+	H.want("HP_GrabStrength", H.MaxGrab, (C and C.GrabStrengthMax) or 100)
+	H.want("HP_UpgradeGrab", H.MaxGrab, 2)
+	H.want("HP_God", H.GodOn, true)
+	H.want("HP_Knockback", H.MaxKB, (C and C.KnockbackMax) or 100)
+	local nc = H.NoCollapse or H.AllIn
+	H.want("Unconscious", nc, false)
+	H.want("Tonus", nc, 100)
+	H.want("Consciousness", nc, 100)
+	H.want("UpperTonus", nc, 1)
+	H.want("HeadTonus", nc, 1)
+	H.want("Tonus_LeftArm", nc, 1)
+	H.want("Tonus_RightArm", nc, 1)
+	H.want("Tonus_LeftLeg", nc, 1)
+	H.want("Tonus_RightLeg", nc, 1)
+	H.want("HP_Frozen", H.AntiFreeze, false)
+end
+
+-- ===== Config module (the controller reads Config.X live) =====
+function NH.HP.pack(name, on, k)
+	local H = NH.HP
+	local spec = H.PackSpec[name]
+	local C = H.config()
+	if not spec or not C then
+		return false, H._cfgWhy
+	end
+	for _, s in ipairs(spec) do
+		local key = s[1]
+		if on then
+			if H._cfgOrig[key] == nil then
+				H._cfgOrig[key] = { v = C[key] }
+			end
+			local o = H._cfgOrig[key].v
+			if s[2] == "set" then
+				C[key] = s[3]
+			elseif type(o) == "number" then
+				C[key] = o * (k or s[3] or 1)
+			end
+		else
+			local o = H._cfgOrig[key]
+			if o then
+				C[key] = o.v
+				H._cfgOrig[key] = nil
+			end
+		end
+	end
+	H.Packs[name] = on and true or nil
+	return true, "ok"
+end
+
+-- everything on the client side that raises how hard a hit is sent
+function NH.HP.maxForce(on)
+	local H = NH.HP
+	H.MaxForce = on
+	local C = H.config()
+	local cap = (C and C.MaxHitSpeed) or 90
+	if on then
+		H.AuraForce = cap
+		H.HandBoost = 120
+		H.PowerOn, H.PowerK = true, 3
+		H.pack("Power", true, 3)
+		H.pack("FastHits", true)
+		H.pack("SlamBoost", true)
+	else
+		H.PowerOn = false
+		H.pack("Power", false)
+		H.pack("FastHits", false)
+		H.pack("SlamBoost", false)
+	end
+	return cap
+end
+
+function NH.HP.packsOff()
+	local names = {}
+	for name in pairs(NH.HP.Packs) do
+		names[#names + 1] = name
+	end
+	for _, name in ipairs(names) do
+		NH.HP.pack(name, false)
+	end
+end
+
+-- ===== hit aura: fires the same Hit remote the game's onHit fires =====
+function NH.HP.pickTargets(root)
+	local H = NH.HP
+	local list = {}
+	for _, m in ipairs(H.fighters(true, H.AuraEveryone)) do
+		local t = m:FindFirstChild("UpperTorso")
+		local d = (t.Position - root.Position).Magnitude
+		if d <= H.AuraRange then
+			list[#list + 1] = { m = m, d = d, c = m:GetAttribute("Consciousness") or 100 }
+		end
+	end
+	table.sort(list, function(a, b)
+		if H.AuraPick == "Lowest Consciousness" then
+			return a.c < b.c
+		end
+		return a.d < b.d
+	end)
+	if H.AuraPick ~= "All In Range" then
+		while #list > 1 do
+			table.remove(list)
+		end
+	end
+	return list
+end
+
+function NH.HP.aura(now)
+	local H = NH.HP
+	if now - H._auraAt < H.AuraRate then
+		return
+	end
+	local c, _, root = H.me()
+	if not c then
+		H.LastAura = "no character"
+		return
+	end
+	local hit = H.remote("Hit")
+	if not hit then
+		H.LastAura = "Hit remote missing"
+		return
+	end
+	local list = H.pickTargets(root)
+	if #list == 0 then
+		H.LastAura = "no target in " .. tostring(H.AuraRange) .. " studs"
+		return
+	end
+	H._auraAt = now
+	local C = H.config()
+	local force = math.min(H.AuraForce, (C and C.MaxHitSpeed) or 90)
+	local hpf = H.hp()
+	local pred = hpf and hpf:FindFirstChild("HP_PunchPredict")
+	for _, e in ipairs(list) do
+		local m = e.m
+		local tp = m:FindFirstChild(H.AuraPart) or m:FindFirstChild("Head") or m:FindFirstChild("UpperTorso")
+		H._hand += 1
+		local hand = c:FindFirstChild(H._hand % 2 == 0 and "RightHand" or "LeftHand")
+		if tp and hand then
+			local dir = tp.Position - hand.Position
+			if dir.Magnitude > 0.01 then
+				local v = dir.Unit * force
+				pcall(hit.FireServer, hit, hand, tp, v)
+				if pred then
+					pcall(function()
+						pred:Fire({ part = hand, target = tp, character = m, velocity = v })
+					end)
+				end
+				H.Fired += 1
+				local hum = m:FindFirstChildOfClass("Humanoid")
+				H._watch[#H._watch + 1] = { m = m, t = now, c0 = m:GetAttribute("Consciousness"), h0 = hum and hum.Health }
+				if #H._watch > 24 then
+					table.remove(H._watch, 1)
+				end
+				H.LastAura = ("hit %s %s at %.1f studs, %d speed"):format(m.Name, tp.Name, e.d, force)
+			end
+		end
+	end
+end
+
+-- counts a hit as landed only if the target's own numbers dropped afterwards
+function NH.HP.readback(now)
+	local H = NH.HP
+	for i = #H._watch, 1, -1 do
+		local w = H._watch[i]
+		local m = w.m
+		local hum = m.Parent and m:FindFirstChildOfClass("Humanoid")
+		local dropped = false
+		if hum and w.h0 and hum.Health < w.h0 - 0.01 then
+			dropped = true
+		end
+		local c1 = m.Parent and m:GetAttribute("Consciousness")
+		if c1 and w.c0 and c1 < w.c0 - 0.01 then
+			dropped = true
+		end
+		if dropped then
+			H.Landed += 1
+			table.remove(H._watch, i)
+		elseif now - w.t > 1.5 or not m.Parent then
+			table.remove(H._watch, i)
+		end
+	end
+end
+
+function NH.HP.nearestEnemy(root, maxDist)
+	local best, bd = nil, maxDist or 1e9
+	for _, m in ipairs(NH.HP.fighters(true, NH.HP.AuraEveryone)) do
+		local d = (m.UpperTorso.Position - root.Position).Magnitude
+		if d < bd then
+			best, bd = m, d
+		end
+	end
+	return best, bd
+end
+
+function NH.HP.stick()
+	local H = NH.HP
+	local c, _, root = H.me()
+	if not c then
+		return
+	end
+	local m = H.nearestEnemy(root, 200)
+	if not m then
+		H.StickWhy = "no enemy"
+		return
+	end
+	local tr = m.UpperTorso
+	local goal = (tr.CFrame * CFrame.new(0, 0, H.StickDist)).Position
+	c:PivotTo(CFrame.lookAt(goal, Vector3.new(tr.Position.X, goal.Y, tr.Position.Z)))
+	H.StickWhy = "on " .. m.Name
+end
+
+-- physical punches: only boosts a hand that is already swinging at an enemy
+function NH.HP.punch()
+	local H = NH.HP
+	local c, _, root = H.me()
+	if not c then
+		return
+	end
+	local m = H.nearestEnemy(root, 18)
+	if not m then
+		return
+	end
+	local tp = m:FindFirstChild("Head") or m.UpperTorso
+	for _, hn in ipairs({ "RightHand", "LeftHand" }) do
+		local hand = c:FindFirstChild(hn)
+		if hand then
+			local to = tp.Position - hand.Position
+			local vel = hand.AssemblyLinearVelocity
+			if to.Magnitude > 0.01 and vel.Magnitude > 12 and vel.Unit:Dot(to.Unit) > 0.3 then
+				hand.AssemblyLinearVelocity = to.Unit * H.HandBoost
+			end
+		end
+	end
+end
+
+-- same call shape as the game's own pistol script: (muzzle pos, look, hit part, local hit offset, hand)
+function NH.HP.pistol(now)
+	local H = NH.HP
+	if now - H._pistolAt < 0.22 then
+		return
+	end
+	local c, _, root = H.me()
+	if not c then
+		return
+	end
+	if c:GetAttribute("HP_Pistol") ~= true or c:GetAttribute("Unconscious") == true or c:GetAttribute("HP_Frozen") == true then
+		H.PistolWhy = "you do not have a pistol (HP_Pistol is not true on your character)"
+		return
+	end
+	local remote = H.remote("PistolFire")
+	local pm = c:FindFirstChild("Pistolet")
+	local base = pm and pm.PrimaryPart
+	local canon = base and base:FindFirstChild("Canon")
+	if not remote or not canon then
+		H.PistolWhy = remote and "Pistolet / Canon not found on your character" or "PistolFire remote missing"
+		return
+	end
+	local m = H.nearestEnemy(root, 500)
+	local head = m and m:FindFirstChild("Head")
+	if not head then
+		H.PistolWhy = "no enemy"
+		return
+	end
+	local pos = canon.WorldCFrame.Position
+	local dir = (head.Position - pos)
+	if dir.Magnitude < 0.5 then
+		return
+	end
+	dir = dir.Unit
+	if H._ray == nil then
+		local hpf = H.hp()
+		local mod = hpf and hpf:FindFirstChild("PistolRay")
+		local ok, res = false, nil
+		if mod then
+			ok, res = pcall(require, mod)
+		end
+		H._ray = (ok and type(res) == "table") and res or false
+	end
+	local part, hitPos = head, head.Position
+	if H._ray then
+		local ok, r, p = pcall(H._ray.shoot, c, pos, dir)
+		if ok and r and r.Instance and r.Instance:IsDescendantOf(m) then
+			part, hitPos = r.Instance, p
+		elseif ok then
+			H.PistolWhy = "no clear line to " .. m.Name
+			return
+		end
+	end
+	H._pistolAt = now
+	pcall(remote.FireServer, remote, pos, dir, part, part.CFrame:PointToObjectSpace(hitPos), "Right")
+	H.Shots += 1
+	H.PistolWhy = "shot " .. m.Name
+end
+
+-- ===== ESP: Highlight on each fighter + a screen overlay label (no BillboardGui) =====
+function NH.HP.espClear()
+	local H = NH.HP
+	for _, h in pairs(H._hl) do
+		pcall(function()
+			h:Destroy()
+		end)
+	end
+	for _, l in pairs(H._lab) do
+		pcall(function()
+			l:Destroy()
+		end)
+	end
+	H._hl, H._lab = {}, {}
+	if H._gui then
+		pcall(function()
+			H._gui:Destroy()
+		end)
+		H._gui = nil
+	end
+end
+
+function NH.HP.espStep(now)
+	local H = NH.HP
+	if not H.ESP then
+		if H._gui then
+			H.espClear()
+		end
+		return
+	end
+	if not H._gui then
+		local g = Instance.new("ScreenGui")
+		g.Name = "NullHub_HPESP"
+		g.ResetOnSpawn = false
+		g.IgnoreGuiInset = true
+		g.DisplayOrder = 40
+		local okH, hui = pcall(function()
+			return gethui and gethui() or nil
+		end)
+		g.Parent = (okH and hui) or LocalPlayer:WaitForChild("PlayerGui")
+		H._gui = g
+	end
+	local cam = workspace.CurrentCamera
+	local c, _, root = H.me()
+	local seen = {}
+	local retext = now - H._espAt > 0.2
+	if retext then
+		H._espAt = now
+	end
+	for _, m in ipairs(H.fighters(false)) do
+		local enemy = H.isEnemy(m, false)
+		if enemy or H.ESPAllies then
+			seen[m] = true
+			local col = enemy and Color3.fromRGB(255, 60, 60) or Color3.fromRGB(70, 160, 255)
+			local hl = H._hl[m]
+			if not hl or not hl.Parent then
+				hl = Instance.new("Highlight")
+				hl.FillTransparency = 0.6
+				hl.OutlineTransparency = 0
+				hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				hl.Adornee = m
+				hl.Parent = m
+				H._hl[m] = hl
+			end
+			hl.FillColor, hl.OutlineColor = col, col
+			local lab = H._lab[m]
+			if not lab or not lab.Parent then
+				lab = Instance.new("TextLabel")
+				lab.BackgroundTransparency = 1
+				lab.Size = UDim2.fromOffset(200, 18)
+				lab.AnchorPoint = Vector2.new(0.5, 1)
+				lab.Font = Enum.Font.GothamBold
+				lab.TextSize = 13
+				lab.TextStrokeTransparency = 0.3
+				lab.Parent = H._gui
+				H._lab[m] = lab
+			end
+			lab.TextColor3 = col
+			local head = m:FindFirstChild("Head")
+			if head then
+				local v, on = cam:WorldToViewportPoint(head.Position + Vector3.new(0, 2.2, 0))
+				lab.Visible = on and v.Z > 0
+				lab.Position = UDim2.fromOffset(v.X, v.Y)
+				if retext then
+					local hum = m:FindFirstChildOfClass("Humanoid")
+					local dist = root and (m.UpperTorso.Position - root.Position).Magnitude or 0
+					local cons = m:GetAttribute("Consciousness")
+					lab.Text = ("%s  %dm  hp %d%s%s"):format(
+						m.Name, math.floor(dist), hum and math.floor(hum.Health) or 0,
+						cons and ("  c " .. math.floor(cons)) or "",
+						m:GetAttribute("Unconscious") == true and "  KO" or "")
+				end
+			end
+		end
+	end
+	for m, hl in pairs(H._hl) do
+		if not seen[m] then
+			pcall(function()
+				hl:Destroy()
+			end)
+			H._hl[m] = nil
+			local l = H._lab[m]
+			if l then
+				pcall(function()
+					l:Destroy()
+				end)
+				H._lab[m] = nil
+			end
+		end
+	end
+end
+
+-- ===== admin remote probe: sends once, then reports which of YOUR attributes the server changed =====
+function NH.HP.snapshot()
+	local out = {}
+	local c = LocalPlayer.Character
+	if c then
+		for k, v in pairs(c:GetAttributes()) do
+			out["char." .. k] = v
+		end
+	end
+	for k, v in pairs(LocalPlayer:GetAttributes()) do
+		out["plr." .. k] = v
+	end
+	return out
+end
+
+function NH.HP.admin(action, value, target)
+	local H = NH.HP
+	local r = H.remote("Admin")
+	if not r then
+		notify("Admin", "Admin remote missing", Theme.Warn)
+		return
+	end
+	local before = H.snapshot()
+	local who = (target == "All") and "All" or LocalPlayer.UserId
+	pcall(r.FireServer, r, action, value, who)
+	task.delay(0.9, function()
+		local after = H.snapshot()
+		local diff = {}
+		for k, v in pairs(after) do
+			if before[k] ~= v then
+				diff[#diff + 1] = k .. "=" .. tostring(v)
+			end
+		end
+		table.sort(diff)
+		if #diff == 0 then
+			notify("Admin " .. action, "sent. none of your attributes changed, so the server most likely ignored it", Theme.Warn)
+		else
+			notify("Admin " .. action, "changed: " .. table.concat(diff, ", "), Theme.Good)
+		end
+	end)
+end
+
+function NH.HP.status()
+	local H = NH.HP
+	local C = H.config()
+	local names = { "Hit", "PistolFire", "Grab", "Admin", "SlamHit", "BodyHit" }
+	local rem = {}
+	for _, n in ipairs(names) do
+		rem[#rem + 1] = n .. (H.remote(n) and "=ok" or "=MISSING")
+	end
+	local c = LocalPlayer.Character
+	return ("config: %s | remotes: %s | fighters: %d, enemies: %d | match %s team %s | pistol attr: %s | aura fired %d, landed %d | shots %d"):format(
+		H._cfgWhy, table.concat(rem, " "), #H.fighters(false), #H.fighters(true, H.AuraEveryone),
+		tostring(LocalPlayer:GetAttribute("HP_MatchId")), tostring(LocalPlayer:GetAttribute("HP_Team")),
+		tostring(c and c:GetAttribute("HP_Pistol")), H.Fired, H.Landed, H.Shots) .. (C and "" or " | CONFIG UNREACHABLE: config packs disabled")
+end
+
+-- ===== superman punch: fly head-first at the nearest enemy and hit their head with both hands =====
+function NH.HP.diveStart()
+	local H = NH.HP
+	if H._dive or os.clock() < H._diveEnd then
+		return
+	end
+	local c, _, root = H.me()
+	if not c then
+		H.DiveWhy = "no character"
+		return
+	end
+	local m, d = H.nearestEnemy(root, H.DiveRange)
+	if not m then
+		H.DiveWhy = "no enemy within " .. tostring(H.DiveRange) .. " studs"
+		notify("Superman Punch", H.DiveWhy, Theme.Warn)
+		return
+	end
+	H._dive = { m = m, t0 = os.clock(), last = os.clock() }
+	H.DiveWhy = ("diving at %s from %d studs"):format(m.Name, math.floor(d))
+end
+
+function NH.HP.diveEnd(why)
+	local H = NH.HP
+	H._dive = nil
+	H._diveEnd = os.clock() + 0.5
+	H.DiveWhy = why
+end
+
+function NH.HP.diveStrike(c, m, head)
+	local H = NH.HP
+	local hit = H.remote("Hit")
+	local C = H.config()
+	local speed = math.min(120, (C and C.MaxHitSpeed) or 90)
+	local hpf = H.hp()
+	local pred = hpf and hpf:FindFirstChild("HP_PunchPredict")
+	task.spawn(function()
+		for i = 1, 3 do
+			if not (hit and head.Parent and c.Parent) then
+				break
+			end
+			for _, hn in ipairs({ "RightHand", "LeftHand" }) do
+				local hand = c:FindFirstChild(hn)
+				if hand then
+					local dir = head.Position - hand.Position
+					if dir.Magnitude > 0.01 then
+						local v = dir.Unit * speed
+						hand.AssemblyLinearVelocity = v
+						pcall(hit.FireServer, hit, hand, head, v)
+						H.Fired += 1
+						if pred then
+							pcall(function()
+								pred:Fire({ part = hand, target = head, character = m, velocity = v })
+							end)
+						end
+					end
+				end
+			end
+			task.wait(0.27)
+		end
+	end)
+end
+
+function NH.HP.diveStep(dt)
+	local H = NH.HP
+	local d = H._dive
+	if not d then
+		return
+	end
+	local c, _, root = H.me()
+	local m = d.m
+	local head = m.Parent and m:FindFirstChild("Head")
+	if not c or not head then
+		H.diveEnd("ended: you or the target is gone")
+		return
+	end
+	if os.clock() - d.t0 > 3 then
+		H.diveEnd("ended: timed out after 3s")
+		return
+	end
+	local aim = head.Position + head.AssemblyLinearVelocity * 0.12
+	local hand = c:FindFirstChild("RightHand")
+	local reach = hand and (head.Position - hand.Position).Magnitude or (head.Position - root.Position).Magnitude
+	if reach < 4.5 then
+		H.diveStrike(c, m, head)
+		H.diveEnd("punched " .. m.Name .. " in the head")
+		return
+	end
+	local pivot = c:GetPivot()
+	local to = aim - root.Position
+	local step = math.min(to.Magnitude, H.DiveSpeed * dt)
+	local newPos = pivot.Position + to.Unit * step
+	c:PivotTo(CFrame.lookAt(newPos, newPos + to.Unit) * CFrame.Angles(-math.rad(90), 0, 0))
+	root.AssemblyLinearVelocity = Vector3.zero
+end
+
+-- ===== dropkick: fly feet-first on your back at the nearest enemy and kick their stomach =====
+function NH.HP.dropStart()
+	local H = NH.HP
+	if H._drop or os.clock() < H._dropEnd then
+		return
+	end
+	local c, _, root = H.me()
+	if not c then
+		H.DropWhy = "no character"
+		return
+	end
+	local m, d = H.nearestEnemy(root, H.DiveRange)
+	if not m then
+		H.DropWhy = "no enemy within " .. tostring(H.DiveRange) .. " studs"
+		notify("Dropkick", H.DropWhy, Theme.Warn)
+		return
+	end
+	H._drop = { m = m, t0 = os.clock() }
+	H.DropWhy = ("dropkicking %s from %d studs"):format(m.Name, math.floor(d))
+end
+
+function NH.HP.dropEnd(why)
+	local H = NH.HP
+	H._drop = nil
+	H._dropEnd = os.clock() + 0.5
+	H.DropWhy = why
+end
+
+function NH.HP.dropStrike(c, m, belly)
+	local H = NH.HP
+	local hit = H.remote("Hit")
+	local C = H.config()
+	local speed = math.min(120, (C and C.MaxHitSpeed) or 90)
+	local hpf = H.hp()
+	local pred = hpf and hpf:FindFirstChild("HP_PunchPredict")
+	task.spawn(function()
+		for i = 1, 3 do
+			if not (hit and belly.Parent and c.Parent) then
+				break
+			end
+			for _, pn in ipairs({ "RightFoot", "LeftFoot", "RightLowerLeg", "LeftLowerLeg" }) do
+				local part = c:FindFirstChild(pn)
+				if part then
+					local dir = belly.Position - part.Position
+					if dir.Magnitude > 0.01 then
+						local v = dir.Unit * speed
+						part.AssemblyLinearVelocity = v
+						pcall(hit.FireServer, hit, part, belly, v)
+						H.Fired += 1
+						if pred then
+							pcall(function()
+								pred:Fire({ part = part, target = belly, character = m, velocity = v })
+							end)
+						end
+					end
+				end
+			end
+			task.wait(0.27)
+		end
+	end)
+end
+
+function NH.HP.dropStep(dt)
+	local H = NH.HP
+	local d = H._drop
+	if not d then
+		return
+	end
+	local c, _, root = H.me()
+	local m = d.m
+	local belly = m.Parent and (m:FindFirstChild("UpperTorso"))
+	if not c or not belly then
+		H.dropEnd("ended: you or the target is gone")
+		return
+	end
+	if os.clock() - d.t0 > 3 then
+		H.dropEnd("ended: timed out after 3s")
+		return
+	end
+	local aim = belly.Position
+	local reach = 1e9
+	for _, fn in ipairs({ "RightFoot", "LeftFoot" }) do
+		local f = c:FindFirstChild(fn)
+		if f then
+			reach = math.min(reach, (belly.Position - f.Position).Magnitude)
+		end
+	end
+	if reach < 4.5 then
+		H.dropStrike(c, m, belly)
+		H.dropEnd("dropkicked " .. m.Name .. " in the stomach")
+		return
+	end
+	local pivot = c:GetPivot()
+	local to = aim - root.Position
+	local step = math.min(to.Magnitude, H.DropSpeed * dt)
+	local newPos = pivot.Position + to.Unit * step
+	-- on your back, feet toward the target, both legs pointing at them
+	c:PivotTo(CFrame.lookAt(newPos, newPos + to.Unit) * CFrame.Angles(math.rad(90), 0, 0))
+	root.AssemblyLinearVelocity = Vector3.zero
+end
+
+-- ===== Spiderman kit for Half Punch (velocity edits on your own ragdoll parts, same as the dive) =====
+NH.HP.S = {
+	On = false, SwingKey = Enum.KeyCode.C, ZipKey = Enum.KeyCode.V, YankKey = Enum.KeyCode.B, LeapKey = Enum.KeyCode.G, ClimbKey = Enum.KeyCode.R,
+	SwingBoost = 25, RopeLen = 0.85, ZipSpeed = 150, YankSpeed = 90, YankRange = 120, LeapSpeed = 90, LeapUp = 55, ClimbSpeed = 28,
+	SkyAnchor = true, Sense = true, SenseRange = 45, AutoDodge = false,
+	swing = nil, zip = nil, yank = nil, climbHeld = false, _web = nil, _senseGui = nil, _senseAt = 0, _dodgeAt = 0, Why = "-", Swings = 0,
+}
+
+function NH.HP.partsOf(c)
+	local out = {}
+	for _, n in ipairs({ "Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot" }) do
+		local p = c:FindFirstChild(n)
+		if p and p:IsA("BasePart") then
+			out[#out + 1] = p
+		end
+	end
+	return out
+end
+
+function NH.HP.addVel(c, delta)
+	for _, p in ipairs(NH.HP.partsOf(c)) do
+		p.AssemblyLinearVelocity = p.AssemblyLinearVelocity + delta
+	end
+end
+
+function NH.HP.setVel(c, vel)
+	for _, p in ipairs(NH.HP.partsOf(c)) do
+		p.AssemblyLinearVelocity = vel
+	end
+end
+
+function NH.HP.aimPoint(c, fallbackSky)
+	local cam = workspace.CurrentCamera
+	local vp = cam.ViewportSize
+	local ray = cam:ViewportPointToRay(vp.X / 2, vp.Y / 2)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { c }
+	local r = workspace:Raycast(ray.Origin, ray.Direction * 300, params)
+	if r then
+		return r.Position
+	end
+	if fallbackSky then
+		local root = c:FindFirstChild("UpperTorso")
+		return (root and root.Position or ray.Origin) + cam.CFrame.LookVector * 60 + Vector3.new(0, 55, 0)
+	end
+	return nil
+end
+
+function NH.HP.webLine(from, to)
+	local S = NH.HP.S
+	if not S._web or not S._web.Parent then
+		local w = Instance.new("Part")
+		w.Name = "NullHub_HPWeb"
+		w.Anchored, w.CanCollide, w.CanQuery, w.CanTouch = true, false, false, false
+		w.Material = Enum.Material.Neon
+		w.Color = Color3.fromRGB(235, 240, 255)
+		w.Transparency = 0.15
+		w.Parent = workspace
+		S._web = w
+	end
+	local len = (to - from).Magnitude
+	S._web.Size = Vector3.new(0.12, 0.12, math.max(len, 0.1))
+	S._web.CFrame = CFrame.lookAt((from + to) / 2, to)
+end
+
+function NH.HP.webClear()
+	local S = NH.HP.S
+	if S._web then
+		pcall(function()
+			S._web:Destroy()
+		end)
+		S._web = nil
+	end
+end
+
+function NH.HP.swingStart()
+	local H = NH.HP
+	local S = H.S
+	local c, _, root = H.me()
+	if not c or S.swing then
+		return
+	end
+	local pt = H.aimPoint(c, S.SkyAnchor)
+	if not pt then
+		S.Why = "swing: nothing under the crosshair (turn Sky Anchor on to swing from the air)"
+		return
+	end
+	S.swing = { anchor = pt, len = math.max((pt - root.Position).Magnitude * S.RopeLen, 8) }
+	S.Swings += 1
+	S.Why = ("swinging, rope %d studs"):format(math.floor(S.swing.len))
+end
+
+function NH.HP.swingStop()
+	local H = NH.HP
+	local S = H.S
+	if S.swing then
+		S.swing = nil
+		if not S.zip and not S.yank then
+			H.webClear()
+		end
+	end
+end
+
+function NH.HP.swingStep(dt)
+	local H = NH.HP
+	local S = H.S
+	local sw = S.swing
+	if not sw then
+		return
+	end
+	local c, _, root = H.me()
+	if not c then
+		S.swing = nil
+		H.webClear()
+		return
+	end
+	local to = sw.anchor - root.Position
+	local dist = to.Magnitude
+	if dist < 0.5 then
+		return
+	end
+	local n = to.Unit
+	local vel = root.AssemblyLinearVelocity
+	local delta = Vector3.zero
+	if dist > sw.len then
+		local outward = -vel:Dot(n)
+		if outward > 0 then
+			delta = delta + n * outward
+		end
+		delta = delta + n * ((dist - sw.len) * 30 * dt)
+	end
+	delta = delta + workspace.CurrentCamera.CFrame.LookVector * (S.SwingBoost * dt)
+	H.addVel(c, delta)
+	local hand = c:FindFirstChild("RightHand") or root
+	H.webLine(hand.Position, sw.anchor)
+end
+
+function NH.HP.zipStart()
+	local H = NH.HP
+	local S = H.S
+	local c = H.me()
+	if not c or S.zip then
+		return
+	end
+	local pt = H.aimPoint(c, false)
+	if not pt then
+		S.Why = "zip: nothing under the crosshair"
+		return
+	end
+	S.zip = { anchor = pt, t0 = os.clock() }
+	S.Why = "zipping"
+end
+
+function NH.HP.zipStep(dt)
+	local H = NH.HP
+	local S = H.S
+	local z = S.zip
+	if not z then
+		return
+	end
+	local c, _, root = H.me()
+	if not c or os.clock() - z.t0 > 2.5 then
+		S.zip = nil
+		if not S.swing then
+			H.webClear()
+		end
+		return
+	end
+	local to = z.anchor - root.Position
+	local dist = to.Magnitude
+	if dist < 6 then
+		H.setVel(c, to.Unit * (S.ZipSpeed * 0.35))
+		S.zip = nil
+		S.Why = "zip done, momentum kept"
+		if not S.swing then
+			H.webClear()
+		end
+		return
+	end
+	local step = math.min(dist, S.ZipSpeed * dt)
+	c:PivotTo(c:GetPivot() + to.Unit * step)
+	H.setVel(c, Vector3.zero)
+	local hand = c:FindFirstChild("LeftHand") or root
+	H.webLine(hand.Position, z.anchor)
+end
+
+-- web yank: grabs the nearest enemy's body with a web and pulls it to you (their parts are only moved on your client unless you own their physics)
+function NH.HP.yankStart()
+	local H = NH.HP
+	local S = H.S
+	local c, _, root = H.me()
+	if not c or S.yank then
+		return
+	end
+	local m, d = H.nearestEnemy(root, S.YankRange)
+	if not m then
+		S.Why = "yank: no enemy within " .. tostring(S.YankRange) .. " studs"
+		return
+	end
+	S.yank = { m = m, t0 = os.clock() }
+	S.Why = ("yanking %s from %d studs"):format(m.Name, math.floor(d))
+end
+
+function NH.HP.yankStep()
+	local H = NH.HP
+	local S = H.S
+	local y = S.yank
+	if not y then
+		return
+	end
+	local c, _, root = H.me()
+	if not c or not y.m.Parent or os.clock() - y.t0 > 0.6 then
+		S.yank = nil
+		if not S.swing and not S.zip then
+			H.webClear()
+		end
+		return
+	end
+	local tr = y.m:FindFirstChild("UpperTorso")
+	if not tr then
+		S.yank = nil
+		return
+	end
+	local dir = root.Position + root.CFrame.LookVector * 3 - tr.Position
+	if dir.Magnitude > 3 then
+		H.setVel(y.m, dir.Unit * S.YankSpeed)
+	end
+	H.webLine((c:FindFirstChild("LeftHand") or root).Position, tr.Position)
+end
+
+function NH.HP.leap()
+	local H = NH.HP
+	local S = H.S
+	local c = H.me()
+	if not c then
+		return
+	end
+	local look = workspace.CurrentCamera.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.zero
+	H.setVel(c, flat * S.LeapSpeed + Vector3.new(0, S.LeapUp, 0))
+	S.Why = "leap"
+end
+
+function NH.HP.climbStep()
+	local H = NH.HP
+	local S = H.S
+	if not S.climbHeld then
+		return
+	end
+	local c, _, root = H.me()
+	if not c then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { c }
+	local r = workspace:Raycast(root.Position, root.CFrame.LookVector * 4.5, params)
+	if r and r.Instance.CanCollide and not r.Instance:IsDescendantOf(workspace.CurrentCamera) then
+		local into = -r.Normal * 2
+		H.setVel(c, Vector3.new(into.X, S.ClimbSpeed, into.Z))
+		S.Why = "climbing"
+	end
+end
+
+-- spider-sense: warns when an enemy is rushing you, can also sidestep
+function NH.HP.senseStep(now)
+	local H = NH.HP
+	local S = H.S
+	if not S.Sense then
+		if S._senseGui then
+			pcall(function()
+				S._senseGui:Destroy()
+			end)
+			S._senseGui = nil
+		end
+		return
+	end
+	local c, _, root = H.me()
+	if not c then
+		return
+	end
+	local danger, rusher = false, nil
+	for _, m in ipairs(H.fighters(true, H.AuraEveryone)) do
+		local tr = m.UpperTorso
+		local off = root.Position - tr.Position
+		local d = off.Magnitude
+		if d < S.SenseRange and d > 0.1 then
+			local closing = tr.AssemblyLinearVelocity:Dot(off.Unit)
+			if closing > 25 then
+				danger, rusher = true, m
+				break
+			end
+		end
+	end
+	if not S._senseGui then
+		local g = Instance.new("ScreenGui")
+		g.Name = "NullHub_HPSense"
+		g.ResetOnSpawn = false
+		g.IgnoreGuiInset = true
+		g.DisplayOrder = 41
+		local okH, hui = pcall(function()
+			return gethui and gethui() or nil
+		end)
+		g.Parent = (okH and hui) or LocalPlayer:WaitForChild("PlayerGui")
+		local t = Instance.new("TextLabel")
+		t.Name = "T"
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromOffset(400, 40)
+		t.AnchorPoint = Vector2.new(0.5, 0)
+		t.Position = UDim2.new(0.5, 0, 0.18, 0)
+		t.Font = Enum.Font.GothamBlack
+		t.TextSize = 26
+		t.TextColor3 = Color3.fromRGB(255, 70, 70)
+		t.TextStrokeTransparency = 0.2
+		t.Text = "SPIDER-SENSE"
+		t.Visible = false
+		t.Parent = g
+		S._senseGui = g
+	end
+	local t = S._senseGui:FindFirstChild("T")
+	if t then
+		t.Visible = danger
+		if danger and rusher then
+			t.Text = "SPIDER-SENSE  " .. rusher.Name
+		end
+	end
+	if danger and S.AutoDodge and now - S._dodgeAt > 0.7 then
+		S._dodgeAt = now
+		local away = (root.Position - rusher.UpperTorso.Position)
+		away = Vector3.new(away.X, 0, away.Z)
+		local side = away.Magnitude > 0.1 and away.Unit:Cross(Vector3.new(0, 1, 0)) or Vector3.new(1, 0, 0)
+		if math.random() < 0.5 then
+			side = -side
+		end
+		H.addVel(c, side * 45 + Vector3.new(0, 22, 0))
+		S.Why = "sidestepped " .. rusher.Name
+	end
+end
+
+function NH.HP.spiderOff()
+	local H = NH.HP
+	local S = H.S
+	S.On, S.swing, S.zip, S.yank, S.climbHeld = false, nil, nil, nil, false
+	S.Sense, S.AutoDodge = false, false
+	H.webClear()
+	if S._senseGui then
+		pcall(function()
+			S._senseGui:Destroy()
+		end)
+		S._senseGui = nil
+	end
+end
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	local S = NH.HP.S
+	if not (running and NH.HP.Active and S.On) or processed then
+		return
+	end
+	local k = input.KeyCode
+	if k == S.SwingKey then
+		pcall(NH.HP.swingStart)
+	elseif k == S.ZipKey then
+		pcall(NH.HP.zipStart)
+	elseif k == S.YankKey then
+		pcall(NH.HP.yankStart)
+	elseif k == S.LeapKey then
+		pcall(NH.HP.leap)
+	elseif k == S.ClimbKey then
+		S.climbHeld = true
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	local S = NH.HP.S
+	if input.KeyCode == S.SwingKey then
+		pcall(NH.HP.swingStop)
+	elseif input.KeyCode == S.ClimbKey then
+		S.climbHeld = false
+	end
+end)
+
+function NH.HP.step(dt)
+	dt = dt or 0.016
+	local H = NH.HP
+	local now = os.clock()
+	H.flags()
+	H.diveStep(dt)
+	H.dropStep(dt)
+	if H.S.On then
+		H.swingStep(dt)
+		H.zipStep(dt)
+		H.yankStep()
+		H.climbStep()
+		H.senseStep(now)
+	end
+	if H.AuraOn or H.AllIn then
+		H.aura(now)
+	end
+	if H.PistolAura or H.AllIn then
+		H.pistol(now)
+	end
+	if H.Stick or H.AllIn then
+		H.stick()
+	end
+	if H.SuperPunch or H.AllIn then
+		H.punch()
+	end
+	H.readback(now)
+	H.espStep(now)
+end
+
+function NH.HP.off()
+	local H = NH.HP
+	H.Active = false
+	H.AuraOn, H.SuperPunch, H.Stick, H.PistolAura, H.AllIn = false, false, false, false, false
+	H.SupermanOn, H._dive = false, nil
+	H.DropOn, H._drop = false, nil
+	pcall(H.spiderOff)
+	H.FlyOn, H.SpeedOn, H.JumpOn, H.StamOn, H.SizeOn = false, false, false, false, false
+	H.NoCollapse, H.AntiFreeze, H.MaxGrab, H.ESP = false, false, false, false
+	H.GodOn, H.GodReq, H.MaxKB, H.MaxForce = false, false, false, false
+	pcall(H.releaseAll)
+	pcall(H.packsOff)
+	pcall(H.espClear)
+end
+
+RunService.Heartbeat:Connect(function(dtStep)
+	if running and NH.HP.Active then
+		local ok, err = pcall(NH.HP.step, dtStep)
+		if not ok then
+			NH.HP.LastAura = "error: " .. tostring(err)
+		end
+	end
+end)
+UserInputService.InputBegan:Connect(function(input, processed)
+	if running and NH.HP.Active and NH.HP.SupermanOn and not processed and input.KeyCode == NH.HP.SupermanKey then
+		pcall(NH.HP.diveStart)
+	end
+	if running and NH.HP.Active and NH.HP.DropOn and not processed and input.KeyCode == NH.HP.DropKey then
+		pcall(NH.HP.dropStart)
+	end
+end)
+onCleanup(function()
+	NH.HP.off()
+end)
+
 -- ===== Precise Basketball (features read from its decompiled client scripts) =====
 NH.PB = {
 	AutoGreen = false, GreenDunk = false, OpenWindow = false, IgnoreContest = false, IgnoreStamina = false,
 	AutoBlock = false, AutoGuard = false, AutoTakeover = false, AutoSteal = false, ClearLocks = false,
 	ESPCarrier = false, ESPOpponents = false, ESPBall = false,
-	AutoDribble = false, DribbleSteer = false, DribbleRange = 14, DribbleRate = 0.45, StaminaFloor = 15, DribbleStyle = "Drive To Hoop", DriveMix = 0.8, LastPick = "-",
-	ShootMaxContest = 20, GuardMatchup = true, DriveSpeed = 8, _gp = nil, _gpAt = 0, _man = nil, _manCand = nil, _manCandAt = 0, _cv = nil, _driveUntil = 0,
+	Rush = false, RushGap = 4, RushSprint = true, RushKeep = 45, _rushShift = false, RushWhy = "off", Rushes = 0,
+	AutoDribble = false, DribbleSteer = false, DribbleRange = 14, DribbleRate = 0.2, CutScale = 0.8, StaminaFloor = 15, DribbleStyle = "Drive To Hoop", DriveMix = 0.8, LastPick = "-",
+	ShootMaxContest = 40, GuardMatchup = true, DriveSpeed = 8, _gp = nil, _gpAt = 0, _man = nil, _manCand = nil, _manCandAt = 0, _cv = nil, _driveUntil = 0,
 	AntiScreen = false, _screenChar = nil, _screenOrig = nil, _screenConn = nil,
 	ChainsOn = true, ChainChance = 70, _queue = nil, _chainAt = 0, _chainNext = 0, _chainCut = 0.6, _chainFin = false,
 	_hist = {}, _track = nil, LastChain = "-",
 	StepbackMode = true, StepbackShoot = true, StepbackChance = 60, MomentumPct = 60, StepbackGap = 3,
 	_sbGo = nil, _sbPending = false, _sbCombo = nil, _sbAt = 0,
-	PreferThrees = true, ThreesOnly = true, ArcMargin = 2, ThreeRange = 40, _hunt = nil, _huntAt = 0, _goals2 = {}, _goals2At = -10,
+	PreferThrees = true, ThreesOnly = false, ArcMargin = 2, ThreeRange = 40, _hunt = nil, _huntAt = 0, _goals2 = {}, _goals2At = -10,
 	DribbleMode = "Spam", _path = 1, _miss = 0, Sent = 0, Reacted = 0, LastCombo = "-", _moveSeen = 0,
 	_dribbleAt = 0, _lastCombo = nil, _comboBusy = false, _steerAt = 0, _steer = nil,
 	SlowMeter = false, MeterScale = 0.5, MaxContest = false, ContestPct = 100, GreenEffect = "Off", GreenAnimation = "Off",
@@ -5427,6 +6769,12 @@ NH.PB = {
 	AntiContest = false, AntiShots = 0, AntiStill = 0, AntiGreens = 0, _antiChar = nil,
 	GlideOn = false, GlideBoost = 30, GlideTime = 0.4, _glideFor = 0, Glides = 0, _glideWhy = "off",
 	AutoShoot = false, OpenDist = 7, ShootRange = 26, ShootCooldown = 1.5, _shootCool = 0, _shootAt = 0, _holdE = false, LastAutoShoot = "-",
+	_ui = {}, PresetOn = false,
+	Tryhard = false, PumpFakes = true, PumpChance = 35, PumpRange = 6.5, PumpCooldown = 2.5, AutoDunk = true, DunkChance = 70,
+	AntiOOB = false, OOBInset = 1.2, OOBSaves = 0, _oobIn = true,
+	TryWhy = "-", _pumpAt = -10, _pumpFollow = nil, _thAt = 0, _dunkHeld = false, Dunks = 0, Pumps = 0,
+	Separation = true, SepTrigger = 40, SepGap = 3.5, SepWhy = "-", _sepAt = 0, _sepSteerAt = 0, SepMoves = 0,
+	NetAssist = false, NetPush = false, NetStartDist = 2.6, NetStartUp = 2.2, NetWhy = "-", NetCount = 0, NetPushed = 0, _netUntil = 0, _netStart = 0,
 	ReboundAssist = false, SmartPass = false, PassKey = Enum.KeyCode.G, PassRange = 45, HudOn = false, _hudAt = 0, _reAt = 0,
 	AutoRotate = false, RotateList = { "Release override", "Natural stop", "Hold value" }, _fail = 0,
 	LastShot = "no shot seen yet", Stats = { total = 0, greens = 0, byMethod = {}, byShot = {}, byContest = {} },
@@ -5595,6 +6943,16 @@ function NH.PB.hookHandler(self, name, ...)
 					PB.LastGreenValue = copy.Timing
 				end
 			end
+			if PB.NetAssist then
+				local c2 = PB.netAssist(copy or payload)
+				if c2 then
+					copy = c2
+				end
+			end
+			if PB.NetPush then
+				PB._netStart = os.clock()
+				PB._netUntil = PB._netStart + 1.6
+			end
 			if PB.GreenEffect ~= "Off" then
 				copy = copy or table.clone(payload)
 				copy.BallTrail, copy.UnderFeet = PB.GreenEffect, PB.GreenEffect
@@ -5614,6 +6972,167 @@ function NH.PB.hookHandler(self, name, ...)
 		end
 	end
 	return nil
+end
+
+-- Net Assist: rewrites the shot the game is about to send so the ball starts a couple of studs from the rim and the shot is marked green.
+-- Whether the server accepts a BallPosition that far from you is unknown; NetWhy and the Net Status button say what was sent.
+function NH.PB.netAssist(src)
+	local PB = NH.PB
+	local rs = game:GetService("ReplicatedStorage")
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		PB.NetWhy = "no character"
+		return nil
+	end
+	local goal = PB.attackGoal(char, root.Position)
+	if not goal then
+		PB.NetWhy = "no goal found"
+		return nil
+	end
+	local okB, Ball = pcall(function()
+		return require(rs:WaitForChild("Physics", 1):WaitForChild("Ball", 1))
+	end)
+	if not (okB and type(Ball) == "table") then
+		PB.NetWhy = "Physics.Ball unreachable"
+		return nil
+	end
+	local arc = 1
+	local okJ, JP = pcall(function()
+		return require(rs.Shared.JumpshotProfiles)
+	end)
+	if okJ and type(JP) == "table" and type(JP.Arc) == "function" then
+		local okA, a = pcall(JP.Arc, src.ShotType)
+		if okA and type(a) == "number" then
+			arc = a
+		end
+	end
+	local rim = Ball.RimTarget(goal)
+	local flat = Vector3.new(root.Position.X - rim.X, 0, root.Position.Z - rim.Z)
+	local dir = flat.Magnitude > 0.05 and flat.Unit or Vector3.new(1, 0, 0)
+	local start = rim + dir * PB.NetStartDist + Vector3.new(0, PB.NetStartUp, 0)
+	local okS, safe = pcall(Ball.SafeStart, start, rim, goal, arc)
+	local copy = table.clone(src)
+	copy.BallPosition = (okS and typeof(safe) == "Vector3") and safe or start
+	if copy.Greened ~= true then
+		local MC = PB.player("MeterController")
+		local SC = PB.shared("ShotContestConfig")
+		local base = SC and SC.BaseGreenWindow
+		local factor = MC and MC.GetGreenWindowFactor()
+		if type(base) == "number" and type(factor) == "number" and factor > 0 then
+			local lower = 100 - factor * base
+			copy.Timing = lower + (100 - lower) * (0.3 + math.random() * 0.4)
+			copy.Greened = true
+		end
+	end
+	PB.NetCount += 1
+	PB.NetWhy = ("sent ball start %.1f studs from the rim, greened=%s"):format((copy.BallPosition - rim).Magnitude, tostring(copy.Greened))
+	return copy
+end
+
+function NH.PB.liveBall()
+	for _, f in ipairs(workspace:GetChildren()) do
+		if f:IsA("Folder") and (f.Name == "Basketball" or f.Name:match("^Basketball_%d+$")) then
+			for _, part in ipairs(f:GetDescendants()) do
+				if part:IsA("BasePart") and not part.Anchored and part:GetAttribute("PBFlightT") ~= nil then
+					return part
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- Net Push: only if the ball is on YOUR physics. Re-aims it at the rim every frame for 1.6s after you shoot.
+function NH.PB.netPush()
+	local PB = NH.PB
+	if not PB.NetPush or os.clock() > PB._netUntil then
+		return
+	end
+	local ball = PB.liveBall()
+	if not ball then
+		PB.NetWhy = "push: no ball part with PBFlightT found"
+		return
+	end
+	if type(isnetworkowner) ~= "function" then
+		PB.NetWhy = "push: this executor has no isnetworkowner, cannot tell who owns the ball"
+		return
+	end
+	local okO, owner = pcall(isnetworkowner, ball)
+	if not (okO and owner) then
+		PB.NetWhy = "push: the server owns the ball, so only Net Assist can change the shot"
+		return
+	end
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local rs = game:GetService("ReplicatedStorage")
+	local okB, Ball = pcall(function()
+		return require(rs.Physics.Ball)
+	end)
+	local goal = root and PB.attackGoal(char, root.Position)
+	if not (okB and goal) then
+		return
+	end
+	local rim = Ball.RimTarget(goal)
+	local total = Ball.ComputeFlightTime(ball.Position, rim)
+	local left = math.max(total - (os.clock() - PB._netStart), 0.2)
+	ball.AssemblyLinearVelocity = Ball.ComputeVelocity(ball.Position, rim, left)
+	PB.NetPushed += 1
+	PB.NetWhy = "push: aiming the ball you own at the rim"
+end
+
+-- the 1v1 preset: every control it touches is looked up by its on-screen name, so the switches on the page move too
+NH.PB.Preset1v1 = {
+	toggles = {
+		"Auto Green Shot", "Auto Green Dunk", "Anti Contest", "Ignore Stamina",
+		"Auto Guard Ball Carrier", "Guard Closest Player (2v2 / 3v3)", "Anti Screen", "Stay In Front Of Carrier", "Jump Block On Shot", "Auto Block", "Auto Steal",
+		"Auto Dribble", "Tryhard Mode", "Pump Fakes", "Auto Dunk", "Steer To Open Space", "Move Chains", "Hunt Threes", "Step-Back On Momentum", "Shoot Off The Step-Back",
+		"Dribble Glide", "Stay In Bounds", "Anti Out Of Bounds", "Create Separation When Contested", "Auto Shoot When Open",
+		"Auto Takeover", "Clear Client Locks", "Rebound Assist", "Contest Indicator", "Live HUD",
+	},
+	sliders = {
+		{ "Max Contest To Shoot (%)", 40 }, { "Separation Trigger (%)", 40 }, { "Separation Gap (studs)", 3.5 }, { "Open Distance", 6 },
+		{ "Shoot Range", 26 }, { "Three Range", 40 }, { "Shoot Cooldown (s)", 1.5 },
+		{ "Guard Range", 24 }, { "Guard Distance", 4 }, { "Block Range", 16 }, { "Block Delay (ms)", 120 }, { "Steal Range", 5 },
+		{ "Dribble Range", 14 }, { "Move Rate (ms)", 90 }, { "Chain Speed (%)", 70 }, { "Drive Mix (%)", 80 }, { "Chain Chance (%)", 70 },
+		{ "Step-Back Chance (%)", 60 }, { "Momentum (% of speed)", 60 }, { "Glide Boost", 30 }, { "Edge Margin", 5 },
+		{ "Pump Fake Chance (%)", 40 }, { "Pump Fake Range (studs)", 7 }, { "Dunk Chance (%)", 85 }, { "Anti OOB Inset (studs)", 1.5 },
+		{ "Drive Switch Speed", 8 }, { "Guard Hold (s)", 8 }, { "Behind Arc (studs)", 2 }, { "Step-Back Min Gap", 3 },
+		{ "Stamina Floor", 15 }, { "Rush Defender Gap (studs)", 4 }, { "Rush Keep Stamina", 45 }, { "Glide Time (ms)", 400 }, { "Defenders Shown", 2 },
+	},
+}
+
+function NH.PB.applyPreset(on)
+	local PB = NH.PB
+	local P = PB.Preset1v1
+	local missing, done = {}, 0
+	if on then
+		local threes = PB._ui["Threes Only (Auto Shoot)"]
+		if threes and threes.Set and threes.Get() then
+			threes.Set(false) -- the preset shoots from anywhere in range, not only behind the arc
+		end
+		for _, e in ipairs(P.sliders) do
+			local ctl = PB._ui[e[1]]
+			if ctl and ctl.Set then
+				ctl.Set(e[2])
+			else
+				missing[#missing + 1] = e[1]
+			end
+		end
+	end
+	for _, name in ipairs(P.toggles) do
+		local ctl = PB._ui[name]
+		if ctl and ctl.Set then
+			if ctl.Get() ~= on then
+				ctl.Set(on)
+			end
+			done += 1
+		else
+			missing[#missing + 1] = name
+		end
+	end
+	PB.PresetOn = on
+	return done, missing
 end
 
 function NH.PB.installHook()
@@ -6219,7 +7738,7 @@ function NH.PB.press(code)
 		return (pcall(function()
 			local vim = game:GetService("VirtualInputManager")
 			vim:SendKeyEvent(true, code, false, game)
-			task.delay(0.03, function()
+			task.delay(0.016, function()
 				pcall(vim.SendKeyEvent, vim, false, code, false, game)
 			end)
 		end))
@@ -6530,7 +8049,7 @@ function NH.PB.cutFor(combo)
 	local PB = NH.PB
 	local sprint, fwd, back, front = PB.sprintState()
 	local name = PB.resolveMove(combo, sprint, fwd, back, front)
-	return math.clamp(name and PB.MoveStop[name] or 0.6, 0.4, 0.85)
+	return math.clamp((name and PB.MoveStop[name] or 0.6) * PB.CutScale, 0.2, 0.85)
 end
 
 function NH.PB.moveReady(cut)
@@ -6732,7 +8251,7 @@ function NH.PB.pressCombo(combo)
 					sentOk = false
 				end
 				if i < #combo then
-					task.wait(0.06)
+					task.wait(0.02)
 				end
 			end
 			PB.Sent += 1
@@ -6743,8 +8262,8 @@ function NH.PB.pressCombo(combo)
 			end
 			-- the game fires the combo 0.15s after the last key; then it should start a dribble animation
 			local reacted = false
-			while os.clock() - t0 < 0.9 do
-				task.wait(0.05)
+			while os.clock() - t0 < 0.22 do
+				task.wait(0.015)
 				if PB._moveSeen >= t0 then
 					reacted = true
 					break
@@ -6766,12 +8285,12 @@ function NH.PB.pressCombo(combo)
 				PB._miss = 0
 			else
 				PB._miss += 1
-				if PB._miss >= 4 then
-					PB.nextPath("4 combos in a row got no reaction")
+				if PB._miss >= 6 then
+					PB.nextPath("6 combos in a row got no reaction")
 				end
 			end
 		end)
-		task.wait(0.1)
+		task.wait(0.01)
 		PB._comboBusy = false
 	end)
 end
@@ -6812,7 +8331,7 @@ function NH.PB.defenders(range)
 			if hrp then
 				local d = PB.flat(hrp.Position - root.Position).Magnitude
 				if d <= range then
-					out[#out + 1] = { pos = PB.flat(hrp.Position), vel = PB.flat(hrp.AssemblyLinearVelocity), dist = d }
+					out[#out + 1] = { pos = PB.flat(hrp.Position), vel = PB.flat(hrp.AssemblyLinearVelocity), dist = d, vy = hrp.AssemblyLinearVelocity.Y, look = PB.flat(hrp.CFrame.LookVector) }
 				end
 			end
 		end
@@ -6836,12 +8355,9 @@ function NH.PB.canDribble()
 		PB._why = "OnBallMovement module not found"
 		return false
 	end
-	if type(OB.HasBall) == "function" then
-		local ok, v = pcall(OB.HasBall)
-		if ok and not v then
-			PB._why = "game says you do not have the ball"
-			return false
-		end
+	if PB.noBall() then
+		PB._why = "game says you do not have the ball (HasBall attribute is not true and OnBallMovement.HasBall is false)"
+		return false
 	end
 	for _, a in ipairs({ "BumpLocked", "BumpSlowed" }) do
 		if char:GetAttribute(a) then
@@ -6970,6 +8486,43 @@ function NH.PB.edgeSafeDir(pos, dir, margin)
 	return w.Unit, true
 end
 
+-- Anti Out Of Bounds: the game decides "stepped out" on the server from where your character is, and the client has no
+-- out-of-bounds flag to clear. So the position the server sees is kept inside the CourtBounds part: if you cross the edge
+-- you are put back just inside it and your outward speed is removed, so the step never registers as out.
+function NH.PB.antiOOBStep()
+	local PB = NH.PB
+	if not PB.AntiOOB then
+		return
+	end
+	local root = getRoot()
+	local char = LocalPlayer.Character
+	if not (root and char) then
+		return
+	end
+	local part, l, h = PB.courtAt(root.Position)
+	if not part then
+		return
+	end
+	local inset = PB.OOBInset
+	local limX, limZ = math.max(h.X - inset, 0), math.max(h.Z - inset, 0)
+	local nx, nz = math.clamp(l.X, -limX, limX), math.clamp(l.Z, -limZ, limZ)
+	if nx == l.X and nz == l.Z then
+		return
+	end
+	local back = part.CFrame:PointToWorldSpace(Vector3.new(nx, l.Y, nz))
+	root.CFrame = root.CFrame - root.CFrame.Position + back
+	local v = part.CFrame:VectorToObjectSpace(root.AssemblyLinearVelocity)
+	local vx, vz = v.X, v.Z
+	if nx ~= l.X and vx * l.X > 0 then
+		vx = 0
+	end
+	if nz ~= l.Z and vz * l.Z > 0 then
+		vz = 0
+	end
+	root.AssemblyLinearVelocity = part.CFrame:VectorToWorldSpace(Vector3.new(vx, v.Y, vz))
+	PB.OOBSaves += 1
+end
+
 function NH.PB.edgeText()
 	local PB = NH.PB
 	local root = getRoot()
@@ -6983,7 +8536,32 @@ function NH.PB.edgeText()
 	return ("%.1f studs from the court edge, guard keeps %d"):format(gap, PB.EdgeMargin)
 end
 
+-- the game's own HasBall attribute on the player is the signal its other scripts use (dunk, passing, HUD), so trust it first;
+-- OnBallMovement.HasBall is an internal flag that can lag or read false from another copy of the module
+-- true only when the game clearly says you have no ball: the player's HasBall attribute is not true AND the module flag
+-- is readable and false. An unreadable module never blocks.
+function NH.PB.noBall()
+	if LocalPlayer:GetAttribute("HasBall") == true then
+		return false
+	end
+	-- the ball is welded to your hand through the character's MainMotor while you hold it
+	local char = LocalPlayer.Character
+	local mm = char and char:FindFirstChild("MainMotor", true)
+	if mm and mm:IsA("Motor6D") and mm.Part1 then
+		return false
+	end
+	local OB = NH.PB.player("OnBallMovement")
+	if OB and type(OB.HasBall) == "function" then
+		local ok, v = pcall(OB.HasBall)
+		return ok and not v
+	end
+	return false
+end
+
 function NH.PB.hasBall()
+	if LocalPlayer:GetAttribute("HasBall") == true then
+		return true
+	end
 	local OB = NH.PB.player("OnBallMovement")
 	if OB and type(OB.HasBall) == "function" then
 		local ok, v = pcall(OB.HasBall)
@@ -7001,11 +8579,8 @@ function NH.PB.canShoot()
 		return false, "no character"
 	end
 	local OB = PB.player("OnBallMovement")
-	if OB and type(OB.HasBall) == "function" then
-		local ok, v = pcall(OB.HasBall)
-		if ok and not v then
-			return false, "game says you do not have the ball"
-		end
+	if PB.noBall() then
+		return false, "game says you do not have the ball (HasBall attribute is not true and OnBallMovement.HasBall is false)"
 	end
 	if char:GetAttribute("BumpLocked") then
 		return false, "locked by BumpLocked"
@@ -7263,14 +8838,260 @@ function NH.PB.bestSpace(root, defenders, hoopDir, keepGoal)
 	return best, bestScore, bestClear
 end
 
+function NH.PB.sepNeeded(root, nearest)
+	local PB = NH.PB
+	if not (PB.Separation and PB.AutoDribble) then
+		return false
+	end
+	local pct = PB.contestNow(root)
+	if nearest == nil then
+		local d = PB.defenders(PB.DribbleRange)[1]
+		nearest = d and d.dist
+	end
+	local need = (pct ~= nil and pct > PB.SepTrigger) or (nearest ~= nil and nearest < PB.SepGap)
+	return need, pct
+end
+
+-- ===== tryhard play: pump fakes to bait a jump, dunks when the lane is open, drives past a defender who left his feet =====
+-- the game's own dunk check: BuildStats.CanDunk, DunkBalance.DrivingRange, facing the hoop, within 28 studs
+function NH.PB.dunkInfo(char, root)
+	local PB = NH.PB
+	local rs = game:GetService("ReplicatedStorage")
+	local okB, BS = pcall(function()
+		return require(rs.Shared.BuildStats)
+	end)
+	local okD, DB = pcall(function()
+		return require(rs.Shared.DunkBalance)
+	end)
+	if not (okB and okD and type(BS) == "table" and type(DB) == "table") then
+		return nil, "BuildStats / DunkBalance not found"
+	end
+	local okC, can = pcall(function()
+		return BS.CanPlay(LocalPlayer) and BS.CanDunk(LocalPlayer)
+	end)
+	if not (okC and can) then
+		return nil, "your build cannot dunk"
+	end
+	local okR, range = pcall(function()
+		return DB.DrivingRange(BS.Get(LocalPlayer, "DrivingDunk"))
+	end)
+	if not (okR and type(range) == "number") then
+		return nil, "could not read your driving dunk range"
+	end
+	local goal = PB.attackGoal(char, root.Position)
+	if not goal then
+		return nil, "no hoop found"
+	end
+	local to = PB.flat(goal.Position - root.Position)
+	local dist = to.Magnitude
+	if (goal.Position - root.Position).Magnitude > 28 or dist > range then
+		return nil, ("hoop %.0f studs away, dunk range %.0f"):format(dist, range)
+	end
+	local look = PB.flat(root.CFrame.LookVector)
+	if dist > 0.1 and look.Magnitude > 0.01 and look.Unit:Dot(to.Unit) < 0.2 then
+		return nil, "not facing the hoop"
+	end
+	return { goal = goal, dist = dist, range = range, to = dist > 0.1 and to.Unit or look.Unit }
+end
+
+-- no defender standing in the line between you and the hoop
+function NH.PB.laneClear(root, info, defs)
+	for _, d in ipairs(defs) do
+		local rel = d.pos - NH.PB.flat(root.Position)
+		local t = rel:Dot(info.to)
+		if t > 0 and t < info.dist + 1 then
+			local side = (rel - info.to * t).Magnitude
+			if side < 3.6 then
+				return false, d
+			end
+		end
+	end
+	return true
+end
+
+function NH.PB.pressDunk()
+	local PB = NH.PB
+	if PB._dunkHeld then
+		return false
+	end
+	local char = LocalPlayer.Character
+	local vim = game:GetService("VirtualInputManager")
+	local usedVim = pcall(vim.SendKeyEvent, vim, true, Enum.KeyCode.Space, false, game)
+	local function fake(state)
+		return { Position = Vector3.new(), Delta = Vector3.new(), KeyCode = Enum.KeyCode.Space, UserInputType = Enum.UserInputType.Keyboard, UserInputState = state }
+	end
+	if not usedVim then
+		if type(firesignal) ~= "function" or not pcall(firesignal, UserInputService.InputBegan, fake(Enum.UserInputState.Begin), false) then
+			return false
+		end
+	end
+	PB._dunkHeld = true
+	PB.Dunks += 1
+	task.spawn(function()
+		local t0 = os.clock()
+		while os.clock() - t0 < 1.2 and not (char and char:GetAttribute("IsDunking") == true) do
+			task.wait(0.05)
+		end
+		task.wait(0.8)
+		if usedVim then
+			pcall(vim.SendKeyEvent, vim, false, Enum.KeyCode.Space, false, game)
+		else
+			pcall(firesignal, UserInputService.InputEnded, fake(Enum.UserInputState.End), false)
+		end
+		PB._dunkHeld = false
+	end)
+	return true
+end
+
+-- returns true when it took over this frame (a fake or a dunk was started)
+function NH.PB.tryhardStep(root, defs, nearest, now)
+	local PB = NH.PB
+	local char = LocalPlayer.Character
+	if not char or PB._dunkHeld or now < PB._thAt then
+		return false
+	end
+	local okS = PB.canShoot()
+	if not okS then
+		return false
+	end
+	-- the defender that bit on a pump fake is in the air: go past him
+	local fol = PB._pumpFollow
+	if fol and now >= fol then
+		PB._pumpFollow = nil
+		local airborne = false
+		for _, d in ipairs(defs) do
+			if d.vy and d.vy > 6 and d.dist < 9 then
+				airborne = true
+			end
+		end
+		local info = PB.dunkInfo(char, root)
+		if airborne and info and PB.AutoDunk and PB.laneClear(root, info, defs) and PB.pressDunk() then
+			PB.TryWhy = "he jumped at the fake, dunking past him"
+			PB._thAt = now + 3
+			return true
+		elseif airborne then
+			local c = PB.pickDrive(nearest or 6, "drive")
+			if c then
+				PB.TryWhy = "he jumped at the fake, driving past him"
+				PB._thAt = now + 1
+				PB.pressCombo(c)
+				return true
+			end
+		end
+		PB.TryWhy = "fake did not bite, back to the normal read"
+	end
+	if PB.AutoDunk and now - (PB._dunkLookAt or 0) > 0.3 and math.random() * 100 < PB.DunkChance then
+		PB._dunkLookAt = now
+		local info, why = PB.dunkInfo(char, root)
+		if info then
+			local clear, blocker = PB.laneClear(root, info, defs)
+			if clear and PB.pressDunk() then
+				PB.TryWhy = ("dunking from %.0f studs, lane clear"):format(info.dist)
+				PB._thAt = now + 3
+				return true
+			elseif not clear then
+				PB.TryWhy = ("lane blocked by a defender %.1f studs off, no dunk"):format(blocker and blocker.dist or 0)
+			end
+		else
+			PB.TryWhy = "no dunk: " .. tostring(why)
+		end
+	end
+	if PB.PumpFakes and nearest and nearest >= PB.SepGap and nearest <= PB.PumpRange and now - PB._pumpAt > PB.PumpCooldown
+		and not PB._comboBusy and math.random() * 100 < PB.PumpChance then
+		local gd = PB.goalDist(char, root.Position)
+		if gd and gd <= PB.ShootRange + 8 then
+			PB._pumpAt = now
+			PB._pumpFollow = now + 0.5
+			PB._thAt = now + 0.4
+			PB.Pumps += 1
+			PB.TryWhy = ("pump fake, defender %.1f studs off"):format(nearest)
+			PB.pressCombo("EE")
+			return true
+		end
+	end
+	return false
+end
+
+-- holds or releases LeftShift (the game's own sprint key) for the upcourt run
+function NH.PB.rushShift(on)
+	local PB = NH.PB
+	if PB._rushShift == on then
+		return
+	end
+	PB._rushShift = on
+	pcall(function()
+		game:GetService("VirtualInputManager"):SendKeyEvent(on, Enum.KeyCode.LeftShift, false, game)
+	end)
+end
+
+-- in your own half with the ball: no dribble moves (they cost stamina and clock), just run straight at the hoop you attack,
+-- sprinting while stamina stays above Rush Keep Stamina. A defender inside Rush Defender Gap hands control back to the moves.
+function NH.PB.rushStep(root, defs, nearest, now)
+	local PB = NH.PB
+	local function stop(why)
+		PB.RushWhy = why
+		PB.rushShift(false)
+		if PB._steer and PB._steer.rush then
+			PB._steer = nil
+		end
+		return false
+	end
+	if not (PB.Rush and PB.AutoDribble) then
+		return stop("off")
+	end
+	local h = PB.hunt()
+	if not h.goal then
+		return stop(tostring(h.why))
+	end
+	if h.front then
+		return stop("already in the half you attack")
+	end
+	if nearest and nearest < PB.RushGap then
+		return stop(("defender %.1f studs off, using moves"):format(nearest))
+	end
+	local to = PB.flat(h.goal.Position - root.Position)
+	if to.Magnitude < 1 then
+		return stop("at the hoop")
+	end
+	local dir = to.Unit
+	if nearest and nearest < PB.RushGap + 8 then
+		local sd, sc = PB.bestSpace(root, defs, dir, nil)
+		if sd and sc and sc > 0 then
+			dir = (dir * 0.6 + sd * 0.4).Unit -- mostly toward the hoop, bent away from the defender
+		end
+	end
+	if PB.BoundsGuard then
+		dir = PB.edgeSafeDir(root.Position, dir, PB.EdgeMargin)
+	end
+	local sprint = PB.RushSprint
+	if sprint then
+		local Stam = PB.player("StaminaController")
+		if Stam and type(Stam.GetStamina) == "function" then
+			local ok, v = pcall(Stam.GetStamina)
+			if ok and type(v) == "number" and v < PB.RushKeep then
+				sprint = false
+			end
+		end
+	end
+	PB.rushShift(sprint)
+	PB._queue = nil
+	PB._steer = { dir = dir, score = 1, born = now, hunt = true, rush = true }
+	PB.Rushes += 1
+	PB.RushWhy = ("running upcourt, %.0f studs to the hoop%s"):format(to.Magnitude, sprint and ", sprinting" or "")
+	PB.State = PB.RushWhy
+	return true
+end
+
 function NH.PB.dribbleStep()
 	local PB = NH.PB
 	if not (PB.AutoDribble or PB.DribbleSteer) then
 		PB._steer = nil
 		PB.State = "off"
+		PB.rushShift(false)
 		return
 	end
 	if PB._shoot then
+		PB.rushShift(false)
 		PB.State = "shooting"
 		PB._queue = nil
 		return -- a shot is being taken, no moves and no steering
@@ -7279,6 +9100,7 @@ function NH.PB.dribbleStep()
 	PB.watchAnimator()
 	if not PB.canDribble() then
 		PB._steer, PB._queue = nil, nil
+		PB.rushShift(false)
 		PB.State = "paused: " .. tostring(PB._why)
 		if now - (PB._whyAt or 0) > 4 and PB._why ~= PB._whyLast then
 			PB._whyAt, PB._whyLast = now, PB._why
@@ -7291,7 +9113,7 @@ function NH.PB.dribbleStep()
 		return
 	end
 	-- Auto Shoot has found you open and in range: stop moves and steering so the shot is not fighting them
-	if PB.AutoShoot and PB._shootGo then
+	if PB.AutoShoot and PB._shootGo and not PB.sepNeeded(root) then
 		PB._steer, PB._queue = nil, nil
 		PB.State = "open, lining up the shot"
 		return
@@ -7299,12 +9121,57 @@ function NH.PB.dribbleStep()
 	local defs = PB.defenders(PB.DribbleRange)
 	local nearest = defs[1] and defs[1].dist
 
+	local okR, rushed = pcall(PB.rushStep, root, defs, nearest, now)
+	if not okR then
+		PB.RushWhy = "error: " .. tostring(rushed)
+		PB.rushShift(false)
+	elseif rushed then
+		return
+	end
+
 	-- walking toward a court edge: no flashy moves (they shift you) until you are heading back in
 	local hum = getHumanoid()
 	local edgeHold = false
 	if PB.BoundsGuard and hum and hum.MoveDirection.Magnitude > 0.1 then
 		local _, changed = PB.edgeSafeDir(root.Position, hum.MoveDirection, PB.EdgeMargin * 0.7)
 		edgeHold = changed
+	end
+
+	if PB.Tryhard and PB.AutoDribble and not edgeHold and not PB._comboBusy and not (PB._queue and #PB._queue > 0) then
+		local okT, tookOver = pcall(PB.tryhardStep, root, defs, nearest, now)
+		if not okT then
+			PB.TryWhy = "tryhard error, skipped: " .. tostring(tookOver)
+			PB._thAt = now + 2
+		elseif tookOver then
+			PB.State = "tryhard: " .. tostring(PB.TryWhy)
+			return
+		end
+	end
+
+	-- contested: stop the play, walk away from the defender and use escape moves until there is room to shoot
+	if PB.Separation and PB.AutoDribble and not edgeHold then
+		local need, pct = PB.sepNeeded(root, nearest)
+		if need then
+			PB._queue = nil
+			if now - PB._sepSteerAt >= 0.15 then
+				PB._sepSteerAt = now
+				local hoop = PB.attackDir(LocalPlayer.Character, root.Position)
+				local h0 = PB.PreferThrees and PB.hunt() or nil
+				local dir, score = PB.bestSpace(root, defs, hoop, h0 and h0.behind and h0.goal or nil)
+				if dir and score and score > 0 then
+					PB._steer = { dir = dir, score = score, born = now, sep = true }
+				end
+			end
+			if not PB._comboBusy and now - PB._dribbleAt >= PB.DribbleRate * (0.75 + math.random() * 0.5) then
+				PB._dribbleAt = now
+				local pool = math.random() < 0.55 and PB.CombosByStyle.Escape or PB.CombosByStyle.StepBacks
+				PB.SepMoves += 1
+				PB.pressCombo(pool[math.random(#pool)])
+			end
+			PB.SepWhy = ("contested about %d%%%s, creating separation"):format(math.floor((pct or 0) + 0.5), nearest and (", defender %.1f studs off"):format(nearest) or "")
+			PB.State = PB.SepWhy
+			return
+		end
 	end
 
 	-- a play in progress sends its next combo once the move before it has played far enough; walking toward an edge drops it
@@ -7322,11 +9189,11 @@ function NH.PB.dribbleStep()
 				end
 			end
 			PB._dribbleAt = now
-			PB._chainNext = now + 0.05 + math.random() * 0.1
+			PB._chainNext = now + 0.01 + math.random() * 0.03
 			PB._chainCut = PB.cutFor(c)
 			PB.pressCombo(c)
 		end
-	elseif PB.AutoDribble and not edgeHold and (nearest or PB.DribbleMode == "Spam") and now - PB._dribbleAt >= PB.DribbleRate * (0.75 + math.random() * 0.5) and not PB._comboBusy then
+	elseif PB.AutoDribble and not edgeHold and (nearest or PB.DribbleMode == "Spam") and now - PB._dribbleAt >= PB.DribbleRate * (0.9 + math.random() * 0.2) and not PB._comboBusy then
 		-- Spam mode keeps playing moves with nobody around (light crosses); Near defender waits for one
 		PB._dribbleAt = now
 		PB.pressCombo(PB.pickCombo(nearest or 99))
@@ -7358,7 +9225,28 @@ function NH.PB.dribbleStep()
 
 	if not nearest then
 		PB._steer = nil
-		PB.State = edgeHold and "near the court edge, holding moves" or (PB.AutoDribble and "dribbling, nobody near" or "no defender near")
+		local drove = false
+		if PB.AutoDribble and PB.Rush and not edgeHold and not PB.PreferThrees then
+			local hh = PB.hunt()
+			if hh.front and hh.goal and not PB.sepNeeded(root) then
+				local gd = PB.goalDist(LocalPlayer.Character, root.Position)
+				if gd and gd > math.max(8, PB.ShootRange * 0.55) then
+					local d2 = PB.flat(hh.goal.Position - root.Position)
+					if d2.Magnitude > 1 then
+						local dd = d2.Unit
+						if PB.BoundsGuard then
+							dd = PB.edgeSafeDir(root.Position, dd, PB.EdgeMargin)
+						end
+						PB._steer = { dir = dd, score = 1, born = now, hunt = true, rush = true }
+						PB.State = ("nobody near, driving at the hoop, %.0f studs out"):format(gd)
+						drove = true
+					end
+				end
+			end
+		end
+		if not drove then
+			PB.State = edgeHold and "near the court edge, holding moves" or (PB.AutoDribble and "dribbling, nobody near" or "no defender near")
+		end
 		return
 	end
 	if PB.DribbleSteer and now - PB._steerAt >= 0.2 then
@@ -7393,7 +9281,7 @@ end
 function NH.PB.dribbleMove()
 	local PB = NH.PB
 	local pick = PB._steer
-	if not pick or PB._shoot or not (PB.DribbleSteer or pick.hunt) then
+	if not pick or PB._shoot or not (PB.DribbleSteer or pick.hunt or pick.sep) then
 		return
 	end
 	if os.clock() - (pick.born or 0) > 0.6 then
@@ -7630,7 +9518,7 @@ function NH.PB.hudBuild()
 		end
 	end)
 	pcall(function()
-		gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+		gui.Parent = (gethui and gethui()) or LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	end)
 	if not gui.Parent then
 		gui.Parent = LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -8101,7 +9989,7 @@ function NH.PB.shootStep(now)
 		if char:GetAttribute("IsShooting") ~= true then
 			-- a defender closing in while the shot is still queued behind a dribble move: let go before it starts
 			local rootNow = getRoot()
-			local pctNow = rootNow and PB.contestEstimate(rootNow)
+			local pctNow = rootNow and PB.contestNow(rootNow)
 			if pctNow and pctNow > PB.ShootMaxContest + 10 then
 				PB.shootFinish(now, ("a defender closed in (about %d%% contest), shot cancelled before it started"):format(math.floor(pctNow + 0.5)), 0.6)
 				return
@@ -8234,7 +10122,15 @@ function NH.PB.shootStep(now)
 				at = root.Position - hd * 6
 			end
 		end
-		local pct = PB.contestEstimate(root, at)
+		local pct = PB.contestNow(root, at)
+		if sb then
+			-- a step-back is judged where you land, but a defender already on you now will follow, so cap the slack
+			local pct0 = PB.contestNow(root)
+			if pct0 and pct0 > PB.ShootMaxContest + 25 then
+				PB._shootGo, PB._shootWhy = false, ("contested about %d%% right now, creating separation before the step-back shot"):format(math.floor(pct0 + 0.5))
+				return
+			end
+		end
 		if pct and pct > PB.ShootMaxContest then
 			PB._shootGo, PB._shootWhy = false, ("contest about %d%% is over Max Contest %d%%"):format(math.floor(pct + 0.5), PB.ShootMaxContest)
 			return
@@ -8273,6 +10169,19 @@ end
 -- a defender counts fully inside InnerDistance, fades to nothing at OuterDistance, is ignored when more than
 -- MaxHeightDifference away vertically, counts less when behind you (RearWeight) or facing away (FacingAwayWeight).
 -- The server's real number comes from defenders' hitbox time, so this is a prediction, not the server's value.
+-- the higher of our estimate and the number the game itself keeps on your character, so a defender in your face counts
+-- even when our estimate misses him
+function NH.PB.contestNow(root, atPos)
+	local PB = NH.PB
+	local est = PB.contestEstimate(root, atPos)
+	local char = LocalPlayer.Character
+	local g = char and tonumber(char:GetAttribute("ContestScore")) or 0
+	if not atPos and g > 0 and (not est or g > est) then
+		return g
+	end
+	return est
+end
+
 function NH.PB.contestEstimate(root, atPos)
 	local PB = NH.PB
 	local SC = PB.shared("ShotContestConfig")
@@ -8347,12 +10256,11 @@ function NH.PB.contestBuild()
 	lb.Text = ""
 	lb.Visible = false
 	lb.Parent = gui
-	pcall(function()
-		gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+	-- gethui when the executor has a working one, PlayerGui when it throws or is missing
+	local okH, hui = pcall(function()
+		return gethui and gethui()
 	end)
-	if not gui.Parent then
-		gui.Parent = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	end
+	gui.Parent = NH.hubParent or (okH and hui) or LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	PB._cbb, PB._cbl = gui, lb
 end
 
@@ -8503,6 +10411,21 @@ end
 ------------------------------------------------------------------
 -- Per-frame logic
 ------------------------------------------------------------------
+-- runs one part of the step on its own so an error in it cannot stop the rest, and says what went wrong once
+function NH.PB.safe(tag, fn, ...)
+	local PB = NH.PB
+	local ok, err = pcall(fn, ...)
+	if not ok then
+		local msg = tag .. ": " .. tostring(err)
+		PB._errs = PB._errs or {}
+		if PB._errs[tag] ~= msg then
+			PB._errs[tag] = msg
+			notify("Precise error", msg, Theme.Danger)
+		end
+	end
+	return ok
+end
+
 function NH.PB.step()
 	local PB = NH.PB
 	local now = os.clock()
@@ -8535,17 +10458,32 @@ function NH.PB.step()
 	end
 
 	if PB.AutoDribble or PB.DribbleSteer then
-		PB.dribbleStep()
+		local okD, errD = pcall(PB.dribbleStep)
+		if not okD then
+			PB._dribErr = tostring(errD)
+			PB.State = "dribble error: " .. PB._dribErr
+			if PB._dribErrShown ~= PB._dribErr then
+				PB._dribErrShown = PB._dribErr
+				notify("Auto Dribble error", PB._dribErr, Theme.Danger)
+			end
+		end
 	end
-	PB.shotWatch()
+	PB.safe("shotWatch", PB.shotWatch)
 	if PB.AutoShoot or PB._shoot or PB._sbGo then
-		PB.shootStep(now)
+		PB.safe("auto shoot", PB.shootStep, now)
+		-- say why it is not shooting, once per change, so a silent block is visible
+		if PB.AutoShoot and not PB._shoot and PB._shootWhy ~= PB._shootWhyShown and now - (PB._shootWhyAt or 0) > 4 then
+			PB._shootWhyShown, PB._shootWhyAt = PB._shootWhy, now
+			if PB._shootWhy and PB._shootWhy ~= "open and in range" then
+				notify("Auto Shoot waiting", tostring(PB._shootWhy), Theme.Warn)
+			end
+		end
 	end
 	if PB.ReboundAssist then
-		PB.reboundStep(now)
+		PB.safe("rebound", PB.reboundStep, now)
 	end
 	if PB.HudOn then
-		PB.hudUpdate(now)
+		PB.safe("hud", PB.hudUpdate, now)
 	end
 
 	if PB.AutoGreen and PB.GreenMethod == "Game assist" and now - PB._assistAt > 3 then
@@ -8633,7 +10571,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 RunService.Heartbeat:Connect(function()
 	if running then
-		pcall(NH.PB.step)
+		NH.PB.safe("step", NH.PB.step)
 		pcall(NH.PB.green)
 	end
 end)
@@ -8643,6 +10581,9 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 pcall(function()
+	pcall(function()
+		RunService:UnbindFromRenderStep("NullHub_PBGuard")
+	end)
 	RunService:BindToRenderStep("NullHub_PBGuard", Enum.RenderPriority.Last.Value, function()
 		if running then
 			pcall(NH.PB.guardMove)
@@ -8656,6 +10597,8 @@ pcall(function()
 				end
 			end
 			pcall(NH.PB.reboundMove)
+			pcall(NH.PB.netPush)
+			pcall(NH.PB.antiOOBStep)
 		end
 	end)
 end)
@@ -8664,10 +10607,12 @@ onCleanup(function()
 		RunService:UnbindFromRenderStep("NullHub_PBGuard")
 	end)
 	local PB = NH.PB
+	pcall(PB.rushShift, false)
 	PB.AutoGreen, PB.GreenDunk, PB.OpenWindow, PB.IgnoreStamina = false, false, false, false
 	PB.AutoGuard, PB.AutoSteal, PB.ClearLocks, PB.ESPCarrier, PB.ESPOpponents = false, false, false, false, false
 	PB.ESPBall, PB.SlowMeter, PB.MaxContest, PB.GreenEffect, PB.GreenAnimation = false, false, false, "Off", "Off"
 	PB.AutoDribble, PB.DribbleSteer, PB._steer = false, false, nil
+	PB.NetAssist, PB.NetPush, PB.AntiOOB = false, false, false
 	PB.ReboundAssist, PB.SmartPass, PB.HudOn, PB.AutoShoot, PB.ContestOn, PB.GlideOn, PB.AntiContest, PB.AntiScreen = false, false, false, false, false, false, false, false
 	pcall(PB.cleanupExtra)
 	pcall(PB.clearHighlights)
@@ -11121,7 +13066,7 @@ function FITKit.Pro.hud(on)
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	local okParent = pcall(function()
-		gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+		gui.Parent = (gethui and gethui()) or LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	end)
 	if not okParent or not gui.Parent then
 		gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
@@ -12115,7 +14060,7 @@ function Spidey.readout(on)
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	local okParent = pcall(function()
-		gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+		gui.Parent = (gethui and gethui()) or LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	end)
 	if not okParent or not gui.Parent then
 		gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
@@ -12998,202 +14943,31 @@ local buildOK, buildErr = pcall(function()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		IgnoreGuiInset = true,
 	}))
+	NH.hubParent = gui.Parent -- overlays go in the same container as the window, which is known to draw
 
 	local SelectedMode = nil
 	do
 		local pickDone = Instance.new("BindableEvent")
-		local PICK_W, PICK_H = 760, 520
+		local function gradient(inst, c0, c1, rot)
+			return Create("UIGradient", { Color = ColorSequence.new(c0, c1), Rotation = rot or 0, Parent = inst })
+		end
+		local PICK_W, PICK_H = 980, 600
 		local pick = Create("CanvasGroup", {
 			Name = "ModePick",
 			Size = UDim2.fromOffset(PICK_W, PICK_H),
-			Position = UDim2.new(0.5, -PICK_W / 2, 0.5, -PICK_H / 2),
+			Position = UDim2.new(0.5, -PICK_W / 2, 0.5, -PICK_H / 2 + 14),
 			BackgroundColor3 = Theme.Background,
 			BorderSizePixel = 0,
 			GroupTransparency = 1,
 			Parent = gui,
 		})
-		round(pick, 14)
-		stroke(pick, Theme.Gold or Theme.Accent, 1.5, 0.35)
-		local pickSnow = NH.makeSnow(pick, 3)
-		pickSnow.SetCount(46)
-
-		-- header
-		local header = Create("Frame", {
-			Size = UDim2.new(1, 0, 0, 56),
-			BackgroundColor3 = Theme.Titlebar,
-			BorderSizePixel = 0,
-			Parent = pick,
-		})
-		Create("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.new(0, 22, 0, 10),
-			Size = UDim2.new(0.6, 0, 0, 22),
-			Font = Enum.Font.GothamBold,
-			Text = "Null Hub",
-			TextSize = 20,
-			TextColor3 = Theme.Snow or Theme.Text,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = header,
-		})
-		Create("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.new(0, 22, 0, 32),
-			Size = UDim2.new(0.7, 0, 0, 16),
-			Font = Enum.Font.Gotham,
-			Text = "pick a profile  ·  formal build",
-			TextSize = 12,
-			TextColor3 = Theme.TextDim,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = header,
-		})
-		Create("Frame", {
-			Position = UDim2.new(0, 0, 1, -1),
-			Size = UDim2.new(1, 0, 0, 1),
-			BackgroundColor3 = Theme.Gold or Theme.Accent,
-			BackgroundTransparency = 0.55,
-			BorderSizePixel = 0,
-			Parent = header,
-		})
-
-		-- left list
-		local left = Create("Frame", {
-			Position = UDim2.new(0, 14, 0, 66),
-			Size = UDim2.new(0, 280, 1, -80),
-			BackgroundColor3 = Theme.Panel,
-			BorderSizePixel = 0,
-			Parent = pick,
-		})
-		round(left, 10)
-		stroke(left, Theme.Stroke, 1, 0.45)
-
-		local list = Create("ScrollingFrame", {
-			Position = UDim2.new(0, 8, 0, 8),
-			Size = UDim2.new(1, -16, 1, -16),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ScrollBarThickness = 3,
-			ScrollBarImageColor3 = Theme.Accent,
-			CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			Parent = left,
-		})
-		Create("UIListLayout", {
-			Padding = UDim.new(0, 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			Parent = list,
-		})
-
-		-- right preview
-		local right = Create("Frame", {
-			Position = UDim2.new(0, 306, 0, 66),
-			Size = UDim2.new(1, -320, 1, -80),
-			BackgroundColor3 = Theme.Panel,
-			BorderSizePixel = 0,
-			Parent = pick,
-		})
-		round(right, 10)
-		stroke(right, Theme.Stroke, 1, 0.45)
-
-		local banner = Create("ImageLabel", {
-			Position = UDim2.new(0, 12, 0, 12),
-			Size = UDim2.new(1, -24, 0, 150),
-			BackgroundColor3 = Theme.Element,
-			BorderSizePixel = 0,
-			ScaleType = Enum.ScaleType.Crop,
-			Image = "",
-			Parent = right,
-		})
-		round(banner, 8)
-		local bannerShade = Create("Frame", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BackgroundTransparency = 0.45,
-			BorderSizePixel = 0,
-			Parent = banner,
-		})
-		round(bannerShade, 8)
-
-		local icon = Create("ImageLabel", {
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 20, 1, -16),
-			Size = UDim2.fromOffset(64, 64),
-			BackgroundColor3 = Theme.ElementActive,
-			BorderSizePixel = 0,
-			ScaleType = Enum.ScaleType.Fit,
-			Image = "",
-			ZIndex = 3,
-			Parent = banner,
-		})
-		round(icon, 10)
-		stroke(icon, Theme.Gold or Theme.Accent, 1, 0.3)
-
-		local previewName = Create("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.new(0, 16, 0, 176),
-			Size = UDim2.new(1, -32, 0, 24),
-			Font = Enum.Font.GothamBold,
-			Text = "Select a game",
-			TextSize = 18,
-			TextColor3 = Theme.Snow or Theme.Text,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = right,
-		})
-		local previewDesc = Create("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.new(0, 16, 0, 204),
-			Size = UDim2.new(1, -32, 0, 48),
-			Font = Enum.Font.Gotham,
-			Text = "Choose a profile on the left",
-			TextSize = 13,
-			TextColor3 = Theme.TextDim,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextYAlignment = Enum.TextYAlignment.Top,
-			TextWrapped = true,
-			Parent = right,
-		})
-		local warnLabel = Create("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.new(0, 16, 0, 260),
-			Size = UDim2.new(1, -32, 0, 22),
-			Font = Enum.Font.GothamBold,
-			Text = "",
-			TextSize = 13,
-			TextColor3 = Theme.Danger,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Visible = false,
-			Parent = right,
-		})
-		local placeLabel = Create("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.new(0, 16, 0, 286),
-			Size = UDim2.new(1, -32, 0, 16),
-			Font = Enum.Font.Code,
-			Text = "",
-			TextSize = 11,
-			TextColor3 = Theme.TextMute,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = right,
-		})
-
-		local loadBtn = Create("TextButton", {
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -18),
-			Size = UDim2.new(1, -32, 0, 42),
-			BackgroundColor3 = Theme.AccentDim,
-			BorderSizePixel = 0,
-			Font = Enum.Font.GothamBold,
-			Text = "Load Profile",
-			TextSize = 15,
-			TextColor3 = Theme.Text,
-			AutoButtonColor = false,
-			Parent = right,
-		})
-		round(loadBtn, 9)
+		round(pick, 18)
+		stroke(pick, Theme.Accent, 1.2, 0.6)
 
 		local modes = {
-			{ "Universal", "Movement, utility, stealth — any game", nil },
+			{ "Universal", "Movement, utility, stealth. Works in any game", nil },
 			{ "Ragdoll Football", "Dive, truck, QB tools", MODE_PLACE["Ragdoll Football"] },
-			{ "Turbo Soccer", "Progress & match remotes", MODE_PLACE["Turbo Soccer"] },
+			{ "Turbo Soccer", "Progress and match remotes", MODE_PLACE["Turbo Soccer"] },
 			{ "Steal or die", "Stamina, loot, entities", MODE_PLACE["Steal or die"] },
 			{ "Domed", "Soft jump, field remotes", MODE_PLACE["Domed"] },
 			{ "Tower of Hell", "Kill bricks, jump, finish", MODE_PLACE["Tower of Hell"] },
@@ -13205,154 +14979,493 @@ local buildOK, buildErr = pcall(function()
 			{ "Ragdoll MMA", "Super punch, never KO, ESP", MODE_PLACE["Ragdoll MMA"] },
 			{ "Practical Basketball", "Green, steal, sprint, ball magnet", MODE_PLACE["Practical Basketball"] },
 			{ "Precise Basketball", "Auto green, block, guard, takeover", nil },
+			{ "Half Punch", "Hit aura, fly, super punch, no collapse", MODE_PLACE["Half Punch"] },
 			{ "Car Soccer", "Inf boost, input, flip, ball ESP", MODE_PLACE["Car Soccer"] },
 		}
 
-		local hoverName = nil
-		local rowRefs = {}
+		-- header
+		Create("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, 28, 0, 20),
+			Size = UDim2.new(0, 300, 0, 28),
+			Font = Enum.Font.GothamBold,
+			Text = "Null Hub",
+			TextSize = 26,
+			TextColor3 = Theme.Snow,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = pick,
+		})
+		Create("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, 28, 0, 50),
+			Size = UDim2.new(0, 360, 0, 16),
+			Font = Enum.Font.Gotham,
+			Text = "Pick a game profile",
+			TextSize = 13,
+			TextColor3 = Theme.TextDim,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = pick,
+		})
+		local searchBox = Create("TextBox", {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -28, 0, 24),
+			Size = UDim2.fromOffset(250, 38),
+			BackgroundColor3 = Theme.Element,
+			BorderSizePixel = 0,
+			Font = Enum.Font.Gotham,
+			PlaceholderText = "Search games...",
+			PlaceholderColor3 = Theme.TextMute,
+			Text = "",
+			TextSize = 13,
+			TextColor3 = Theme.Text,
+			ClearTextOnFocus = false,
+			Parent = pick,
+		})
+		round(searchBox, 10)
+		local searchStroke = stroke(searchBox, Theme.Stroke, 1, 0.3)
+		Create("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = searchBox })
+		searchBox.Focused:Connect(function()
+			TweenService:Create(searchStroke, TweenInfo.new(0.15), { Color = Theme.Accent, Transparency = 0 }):Play()
+		end)
+		searchBox.FocusLost:Connect(function()
+			TweenService:Create(searchStroke, TweenInfo.new(0.15), { Color = Theme.Stroke, Transparency = 0.3 }):Play()
+		end)
 
-		local function setPreview(name, desc, placeId)
-			hoverName = name
+		-- filter chips
+		local CATS = {
+			{ "All", nil },
+			{ "Sports", { ["Ragdoll Football"] = 1, ["Turbo Soccer"] = 1, ["Football Fusion 3"] = 1, ["Practical Basketball"] = 1, ["Precise Basketball"] = 1, ["Car Soccer"] = 1 } },
+			{ "Fighting", { ["Fight in a Baseplate"] = 1, ["Fight in a Town"] = 1, ["Ragdoll MMA"] = 1, ["Half Punch"] = 1 } },
+			{ "Farming", { ["Build A Ring Farm"] = 1, ["Fake an Egg"] = 1, ["Steal or die"] = 1 } },
+			{ "Other", { Universal = 1, ["Tower of Hell"] = 1, Domed = 1 } },
+		}
+		local activeCat = "All"
+		local chipRefs = {}
+		local chipRow = Create("Frame", {
+			Position = UDim2.new(0, 28, 0, 78),
+			Size = UDim2.new(0, 560, 0, 30),
+			BackgroundTransparency = 1,
+			Parent = pick,
+		})
+		Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = chipRow })
+
+		-- card grid (left)
+		local grid = Create("ScrollingFrame", {
+			Position = UDim2.new(0, 24, 0, 118),
+			Size = UDim2.new(0, 612, 1, -118 - 20),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 3,
+			ScrollBarImageColor3 = Theme.Accent,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			Parent = pick,
+		})
+		Create("UIGridLayout", {
+			CellSize = UDim2.fromOffset(190, 118),
+			CellPadding = UDim2.fromOffset(12, 12),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = grid,
+		})
+		Create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8), Parent = grid })
+
+		-- hero preview (right)
+		local hero = Create("Frame", {
+			Position = UDim2.new(0, 652, 0, 78),
+			Size = UDim2.new(1, -652 - 24, 1, -78 - 24),
+			BackgroundColor3 = Theme.Panel,
+			BorderSizePixel = 0,
+			Parent = pick,
+		})
+		round(hero, 16)
+		stroke(hero, Theme.Stroke, 1, 0.4)
+		local heroBanner = Create("ImageLabel", {
+			Position = UDim2.new(0, 10, 0, 10),
+			Size = UDim2.new(1, -20, 0, 160),
+			BackgroundColor3 = Theme.Element,
+			BorderSizePixel = 0,
+			ScaleType = Enum.ScaleType.Crop,
+			Image = "",
+			Parent = hero,
+		})
+		round(heroBanner, 12)
+		local heroFall = Create("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamBlack,
+			Text = "",
+			TextSize = 44,
+			TextTransparency = 0.4,
+			TextColor3 = Theme.Snow,
+			ZIndex = 1,
+			Parent = heroBanner,
+		})
+		local heroShade = Create("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BorderSizePixel = 0,
+			ZIndex = 2,
+			Parent = heroBanner,
+		})
+		round(heroShade, 12)
+		Create("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.35) }),
+			Parent = heroShade,
+		})
+		local footIcon = Create("ImageLabel", {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 12, 1, -12),
+			Size = UDim2.fromOffset(48, 48),
+			BackgroundColor3 = Theme.ElementActive,
+			BorderSizePixel = 0,
+			ScaleType = Enum.ScaleType.Crop,
+			Image = "",
+			ZIndex = 3,
+			Parent = heroBanner,
+		})
+		round(footIcon, 12)
+		stroke(footIcon, Theme.Snow, 1.5, 0.5)
+		local previewName = Create("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, 16, 0, 182),
+			Size = UDim2.new(1, -32, 0, 26),
+			Font = Enum.Font.GothamBold,
+			Text = "Select a game",
+			TextSize = 20,
+			TextColor3 = Theme.Snow,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = hero,
+		})
+		local previewDesc = Create("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, 16, 0, 212),
+			Size = UDim2.new(1, -32, 0, 40),
+			Font = Enum.Font.Gotham,
+			Text = "",
+			TextSize = 12,
+			TextColor3 = Theme.TextDim,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = hero,
+		})
+		local tagRow = Create("Frame", {
+			Position = UDim2.new(0, 16, 0, 258),
+			Size = UDim2.new(1, -32, 0, 56),
+			BackgroundTransparency = 1,
+			Parent = hero,
+		})
+		Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = tagRow })
+		local placeLabel = Create("TextLabel", {
+			AnchorPoint = Vector2.new(0, 1),
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, 16, 1, -70),
+			Size = UDim2.new(1, -32, 0, 18),
+			Font = Enum.Font.GothamMedium,
+			Text = "",
+			TextSize = 12,
+			TextColor3 = Theme.TextMute,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = hero,
+		})
+		local loadBtn = Create("TextButton", {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -14),
+			Size = UDim2.new(1, -32, 0, 46),
+			BackgroundColor3 = Theme.Accent,
+			BorderSizePixel = 0,
+			Font = Enum.Font.GothamBold,
+			Text = "Load Profile",
+			TextSize = 15,
+			TextColor3 = Theme.Snow,
+			AutoButtonColor = false,
+			Parent = hero,
+		})
+		round(loadBtn, 12)
+		gradient(loadBtn, Theme.AccentGlow, Theme.Accent2, 0)
+
+		local selected = nil
+		local cards = {}
+
+		local function monogram(name)
+			local words, out = {}, ""
+			for w in name:gmatch("%S+") do
+				words[#words + 1] = w
+			end
+			out = words[1]:sub(1, 1):upper() .. (words[2] and words[2]:sub(1, 1):upper() or words[1]:sub(2, 2):lower())
+			local h = 0
+			for i = 1, #name do
+				h = (h * 31 + name:byte(i)) % 360
+			end
+			return out, Color3.fromHSV(h / 360, 0.5, 0.55), Color3.fromHSV(((h + 40) % 360) / 360, 0.6, 0.35)
+		end
+
+		local function select_(name)
+			selected = name
+			for n, c in pairs(cards) do
+				local on = n == name
+				TweenService:Create(c.stroke, TweenInfo.new(0.15), { Color = on and Theme.Accent or Theme.Stroke, Transparency = on and 0 or 0.5, Thickness = on and 2 or 1 }):Play()
+			end
+			local c = cards[name]
+			if not c then
+				return
+			end
 			previewName.Text = name
-			previewDesc.Text = desc or ""
-			if placeId then
-				placeLabel.Text = "PlaceId " .. tostring(placeId)
-				local here = game.PlaceId == placeId
-				warnLabel.Visible = not here
-				warnLabel.Text = here and "" or "YOU ARE NOT IN THIS GAME"
-				loadBtn.BackgroundColor3 = here and Theme.Accent or Theme.AccentDim
+			previewDesc.Text = c.desc
+			heroFall.Text = c.mono
+			heroBanner.BackgroundColor3 = c.colA
+			heroBanner.Image = c.img.Image
+			footIcon.Image = c.img.Image
+			for _, ch in ipairs(tagRow:GetChildren()) do
+				if ch:IsA("TextLabel") then
+					ch:Destroy()
+				end
+			end
+			for part in c.desc:gmatch("[^,%.]+") do
+				local t = part:gsub("^%s+", ""):gsub("%s+$", "")
+				if #t > 1 and #t < 26 then
+					local tag = Create("TextLabel", {
+						Size = UDim2.fromOffset(0, 24),
+						AutomaticSize = Enum.AutomaticSize.X,
+						BackgroundColor3 = Theme.ElementActive,
+						BorderSizePixel = 0,
+						Font = Enum.Font.GothamMedium,
+						Text = "  " .. t .. "  ",
+						TextSize = 11,
+						TextColor3 = Theme.AccentGlow,
+						Parent = tagRow,
+					})
+					round(tag, 12)
+				end
+			end
+			if c.placeId then
+				local here = game.PlaceId == c.placeId
+				placeLabel.Text = here and "You are in this game" or "Not your current game. Loads anyway"
+				placeLabel.TextColor3 = here and Theme.Good or Theme.Warn
 				loadBtn.Text = here and "Load Profile" or "Load Anyway"
-				banner.Image = ""
-				icon.Image = ""
-				resolvePlaceVisuals(placeId, function(iconUrl, bannerUrl)
-					if hoverName ~= name then
-						return
-					end
-					if type(iconUrl) == "string" and #iconUrl > 0 then
-						icon.Image = iconUrl
-					end
-					if type(bannerUrl) == "string" and #bannerUrl > 0 then
-						banner.Image = bannerUrl
-					elseif type(iconUrl) == "string" and #iconUrl > 0 then
-						banner.Image = iconUrl
-					end
-				end)
 			else
-				placeLabel.Text = "works in any place"
-				banner.Image = ""
-				icon.Image = ""
-				warnLabel.Visible = false
-				loadBtn.BackgroundColor3 = Theme.Accent
+				placeLabel.Text = "Works in any place"
+				placeLabel.TextColor3 = Theme.TextMute
 				loadBtn.Text = "Load Profile"
 			end
-			for n, row in pairs(rowRefs) do
-				local active = n == name
-				row.BackgroundColor3 = active and Theme.ElementActive or Theme.Element
+		end
+
+		local function applyFilter()
+			local q = searchBox.Text:lower()
+			local set
+			for _, ct in ipairs(CATS) do
+				if ct[1] == activeCat then
+					set = ct[2]
+				end
 			end
+			for _, entry in ipairs(modes) do
+				local c = cards[entry[1]]
+				local okCat = set == nil or set[entry[1]] ~= nil
+				local okText = q == "" or entry[1]:lower():find(q, 1, true) ~= nil or entry[2]:lower():find(q, 1, true) ~= nil
+				c.btn.Visible = okCat and okText
+			end
+		end
+
+		for i, ct in ipairs(CATS) do
+			local chip = Create("TextButton", {
+				Size = UDim2.fromOffset(0, 30),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundColor3 = ct[1] == activeCat and Theme.Accent or Theme.Element,
+				BorderSizePixel = 0,
+				Font = Enum.Font.GothamMedium,
+				Text = "   " .. ct[1] .. "   ",
+				TextSize = 12,
+				TextColor3 = ct[1] == activeCat and Theme.Snow or Theme.TextDim,
+				AutoButtonColor = false,
+				LayoutOrder = i,
+				Parent = chipRow,
+			})
+			round(chip, 15)
+			chipRefs[ct[1]] = chip
+			chip.MouseButton1Click:Connect(function()
+				activeCat = ct[1]
+				for n, ch in pairs(chipRefs) do
+					local on = n == activeCat
+					TweenService:Create(ch, TweenInfo.new(0.15), { BackgroundColor3 = on and Theme.Accent or Theme.Element, TextColor3 = on and Theme.Snow or Theme.TextDim }):Play()
+				end
+				applyFilter()
+			end)
 		end
 
 		for i, entry in ipairs(modes) do
 			local name, desc, placeId = entry[1], entry[2], entry[3]
-			local row = Create("TextButton", {
-				Size = UDim2.new(1, 0, 0, 48),
+			local detected = DetectedGame == name
+			local visualId = placeId
+			if not visualId and detected then
+				visualId = game.PlaceId -- no fixed place for this profile, so use the game you are standing in
+			end
+			local mono, colA, colB = monogram(name)
+
+			local card = Create("TextButton", {
 				BackgroundColor3 = Theme.Element,
 				BorderSizePixel = 0,
 				Text = "",
 				AutoButtonColor = false,
 				LayoutOrder = i,
-				Parent = list,
+				ClipsDescendants = true,
+				Parent = grid,
 			})
-			round(row, 8)
-			rowRefs[name] = row
+			round(card, 14)
+			local cStroke = stroke(card, Theme.Stroke, 1, 0.5)
 
-			local ic = Create("ImageLabel", {
-				Position = UDim2.new(0, 8, 0.5, -16),
-				Size = UDim2.fromOffset(32, 32),
-				BackgroundColor3 = Theme.ElementActive,
+			local fallback = Create("Frame", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundColor3 = colA,
 				BorderSizePixel = 0,
-				ScaleType = Enum.ScaleType.Fit,
-				Image = "",
-				Parent = row,
+				Parent = card,
 			})
-			round(ic, 6)
-			if placeId then
-				resolvePlaceVisuals(placeId, function(iconUrl)
-					if type(iconUrl) == "string" and #iconUrl > 0 and ic.Parent then
-						ic.Image = iconUrl
+			gradient(fallback, colA, colB, 135)
+			Create("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0.7, 0),
+				Font = Enum.Font.GothamBlack,
+				Text = mono,
+				TextSize = 40,
+				TextTransparency = 0.35,
+				TextColor3 = Theme.Snow,
+				Parent = fallback,
+			})
+			round(fallback, 14)
+			local img = Create("ImageLabel", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ScaleType = Enum.ScaleType.Crop,
+				Image = "",
+				ImageTransparency = 1,
+				Parent = card,
+			})
+			round(img, 14)
+			local shade = Create("Frame", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundColor3 = Color3.new(0, 0, 0),
+				BorderSizePixel = 0,
+				Parent = card,
+			})
+			round(shade, 14)
+			Create("UIGradient", {
+				Rotation = 90,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.85),
+					NumberSequenceKeypoint.new(0.45, 0.6),
+					NumberSequenceKeypoint.new(1, 0.05),
+				}),
+				Parent = shade,
+			})
+			Create("TextLabel", {
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 12, 1, -28),
+				Size = UDim2.new(1, -24, 0, 18),
+				Font = Enum.Font.GothamBold,
+				Text = name,
+				TextSize = 14,
+				TextColor3 = Theme.Snow,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Parent = card,
+			})
+			Create("TextLabel", {
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 12, 1, -10),
+				Size = UDim2.new(1, -24, 0, 14),
+				Font = Enum.Font.Gotham,
+				Text = desc,
+				TextSize = 10,
+				TextColor3 = Theme.TextDim,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Parent = card,
+			})
+			if detected or (placeId and game.PlaceId == placeId) then
+				local badge = Create("TextLabel", {
+					Position = UDim2.new(0, 10, 0, 10),
+					Size = UDim2.fromOffset(74, 20),
+					BackgroundColor3 = Theme.Good,
+					BorderSizePixel = 0,
+					Font = Enum.Font.GothamBold,
+					Text = "YOU'RE HERE",
+					TextSize = 9,
+					TextColor3 = Theme.Snow,
+					Parent = card,
+				})
+				round(badge, 10)
+			end
+
+			cards[name] = { btn = card, stroke = cStroke, img = img, desc = desc, placeId = placeId, mono = mono, colA = colA }
+
+			if visualId then
+				resolvePlaceVisuals(visualId, function(iconUrl, bannerUrl)
+					if not img.Parent then
+						return
+					end
+					local pic = (type(bannerUrl) == "string" and #bannerUrl > 0) and bannerUrl or iconUrl
+					if type(pic) == "string" and #pic > 0 then
+						img.Image = pic
+						TweenService:Create(img, TweenInfo.new(0.35), { ImageTransparency = 0 }):Play()
+						if selected == name then
+							footIcon.Image = pic
+							heroBanner.Image = pic
+						end
 					end
 				end)
 			end
 
-			Create("TextLabel", {
-				BackgroundTransparency = 1,
-				Position = UDim2.new(0, 48, 0, 6),
-				Size = UDim2.new(1, -56, 0, 18),
-				Font = Enum.Font.GothamMedium,
-				Text = name,
-				TextSize = 13,
-				TextColor3 = Theme.Text,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Parent = row,
-			})
-			Create("TextLabel", {
-				BackgroundTransparency = 1,
-				Position = UDim2.new(0, 48, 0, 26),
-				Size = UDim2.new(1, -56, 0, 14),
-				Font = Enum.Font.Gotham,
-				Text = desc,
-				TextSize = 10,
-				TextColor3 = Theme.TextMute,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Parent = row,
-			})
-
-			row.MouseEnter:Connect(function()
-				if hoverName ~= name then
-					row.BackgroundColor3 = Theme.ElementHover
+			card.MouseEnter:Connect(function()
+				TweenService:Create(card, TweenInfo.new(0.15), { BackgroundColor3 = Theme.ElementHover }):Play()
+				if selected ~= name then
+					TweenService:Create(cStroke, TweenInfo.new(0.15), { Color = Theme.AccentSoft, Transparency = 0.2 }):Play()
 				end
 			end)
-			row.MouseLeave:Connect(function()
-				if hoverName ~= name then
-					row.BackgroundColor3 = Theme.Element
+			card.MouseLeave:Connect(function()
+				TweenService:Create(card, TweenInfo.new(0.15), { BackgroundColor3 = Theme.Element }):Play()
+				if selected ~= name then
+					TweenService:Create(cStroke, TweenInfo.new(0.15), { Color = Theme.Stroke, Transparency = 0.5 }):Play()
 				end
 			end)
-			row.MouseButton1Click:Connect(function()
-				setPreview(name, desc, placeId)
+			local lastClick = 0
+			card.MouseButton1Click:Connect(function()
+				select_(name)
+				if os.clock() - lastClick < 0.4 then
+					SelectedMode = name
+					pickDone:Fire()
+				end
+				lastClick = os.clock()
 			end)
 		end
 
-		-- default selection: detected game or Universal
-		local prefer = DetectedGame or "Universal"
-		for _, entry in ipairs(modes) do
-			if entry[1] == prefer then
-				setPreview(entry[1], entry[2], entry[3])
-				break
-			end
-		end
-		if not hoverName then
-			setPreview(modes[1][1], modes[1][2], modes[1][3])
-		end
+		searchBox:GetPropertyChangedSignal("Text"):Connect(applyFilter)
+
+		select_(DetectedGame and cards[DetectedGame] and DetectedGame or "Universal")
 
 		loadBtn.MouseEnter:Connect(function()
-			TweenService:Create(loadBtn, Tween.Fast, { BackgroundColor3 = Theme.AccentGlow or Theme.Accent }):Play()
+			TweenService:Create(loadBtn, TweenInfo.new(0.12), { Size = UDim2.new(1, -24, 0, 48) }):Play()
 		end)
 		loadBtn.MouseLeave:Connect(function()
-			local pid = hoverName and MODE_PLACE[hoverName]
-			local col = (not pid or game.PlaceId == pid) and Theme.Accent or Theme.AccentDim
-			TweenService:Create(loadBtn, Tween.Fast, { BackgroundColor3 = col }):Play()
+			TweenService:Create(loadBtn, TweenInfo.new(0.12), { Size = UDim2.new(1, -32, 0, 46) }):Play()
 		end)
 		loadBtn.MouseButton1Click:Connect(function()
-			if not hoverName then
+			if not selected then
 				return
 			end
-			SelectedMode = hoverName
+			SelectedMode = selected
 			pickDone:Fire()
 		end)
 
 		dismissLoad()
-		TweenService:Create(pick, Tween.Open, { GroupTransparency = 0 }):Play()
+		TweenService:Create(pick, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			GroupTransparency = 0,
+			Position = UDim2.new(0.5, -PICK_W / 2, 0.5, -PICK_H / 2),
+		}):Play()
 		pickDone.Event:Wait()
 		TweenService:Create(pick, TweenInfo.new(0.22), { GroupTransparency = 1 }):Play()
 		task.wait(0.22)
@@ -13365,13 +15478,13 @@ local buildOK, buildErr = pcall(function()
 		DetectedGame = nil
 	end
 
-	local WINDOW_W, WINDOW_H = 880, 580
+	local WINDOW_W, WINDOW_H = 940, 620
 	local MIN_W, MIN_H = 700, 440
-	local SIDE_W = 184
-	local TITLE_H = 48
+	local SIDE_W = 204
+	local TITLE_H = 54
 
 	local uiOpacity = 1
-	local cornerFactor = 1
+	local cornerFactor = 1.25
 	local softCorners = {}
 	local function roundSoft(inst, radius)
 		local c = Create("UICorner", {
@@ -13504,8 +15617,8 @@ local buildOK, buildErr = pcall(function()
 		ZIndex = 2,
 		Parent = holder,
 	})
-	roundSoft(main, 12)
-	local mainStroke = stroke(main, Theme.Stroke, 1, 0.3)
+	roundSoft(main, 16)
+	local mainStroke = stroke(main, Theme.Accent, 1, 0.72)
 
 	local uiScale = Create("UIScale", { Scale = 1, Parent = holder })
 	local uiVisible = true
@@ -13659,6 +15772,23 @@ local buildOK, buildErr = pcall(function()
 		end
 	end
 	NH.notify = notify
+	pcall(function()
+		RunService:UnbindFromRenderStep("NullHub_NotifyFlush")
+	end)
+	RunService:BindToRenderStep("NullHub_NotifyFlush", Enum.RenderPriority.Last.Value, function()
+		local q = NH._nq
+		if q and #q > 0 and NH.notify then
+			NH._nq = {}
+			for i = 1, math.min(#q, 4) do
+				pcall(NH.notify, q[i][1], q[i][2], q[i][3])
+			end
+		end
+	end)
+	onCleanup(function()
+		pcall(function()
+			RunService:UnbindFromRenderStep("NullHub_NotifyFlush")
+		end)
+	end)
 
 	-- ===== watermark =====
 	local watermark = Create("CanvasGroup", {
@@ -13736,46 +15866,42 @@ local buildOK, buildErr = pcall(function()
 	})
 
 	local logoDot = Create("Frame", {
-		Size = UDim2.fromOffset(34, 34),
-		Position = UDim2.new(0, 16, 0, 14),
-		BackgroundTransparency = 1,
-		Parent = sidebar,
-	})
-	local ornBall = Create("Frame", {
-		Position = UDim2.fromOffset(2, 6),
-		Size = UDim2.fromOffset(30, 28),
-		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(0, 14, 0, 12),
+		BackgroundColor3 = Theme.Accent,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
+		Parent = sidebar,
+	})
+	round(logoDot, 10)
+	stroke(logoDot, Theme.Snow, 1.5, 0.7)
+	gradient(logoDot, Theme.AccentGlow, Theme.Accent2, 45)
+	local logoLetter = Create("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Font = Enum.Font.GothamBlack,
+		Text = "N",
+		TextSize = 20,
+		TextColor3 = Theme.Snow,
 		Parent = logoDot,
 	})
-	round(ornBall, 14)
-	gradient(ornBall, Theme.Red, Color3.fromRGB(148, 44, 56), 60)
-	Create("Frame", {
-		Position = UDim2.fromOffset(0, 13),
-		Size = UDim2.new(1, 0, 0, 4),
-		BackgroundColor3 = Theme.Warm,
-		BackgroundTransparency = 0.35,
-		BorderSizePixel = 0,
-		Parent = ornBall,
-	})
-	local ornShine = Create("Frame", {
-		Position = UDim2.fromOffset(6, 6),
-		Size = UDim2.fromOffset(7, 7),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.55,
-		BorderSizePixel = 0,
-		Parent = ornBall,
-	})
-	round(ornShine, 4)
-	local ornCap = Create("Frame", {
-		Position = UDim2.fromOffset(12, 2),
-		Size = UDim2.fromOffset(10, 5),
-		BackgroundColor3 = Theme.Warm,
-		BorderSizePixel = 0,
+	local logoImg = Create("ImageLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Crop,
+		Image = "",
+		ImageTransparency = 1,
 		Parent = logoDot,
 	})
-	round(ornCap, 2)
+	round(logoImg, 10)
+	-- the sidebar badge shows the icon of the game you are in
+	resolvePlaceVisuals(game.PlaceId, function(iconUrl)
+		if type(iconUrl) == "string" and #iconUrl > 0 and logoImg.Parent then
+			logoImg.Image = iconUrl
+			logoLetter.Visible = false
+			play(logoImg, TweenInfo.new(0.35), { ImageTransparency = 0 })
+		end
+	end)
 
 	Create("TextLabel", {
 		BackgroundTransparency = 1,
@@ -13912,7 +16038,7 @@ local buildOK, buildErr = pcall(function()
 	local pageTitle = Create("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 20, 0, 0),
-		Size = UDim2.new(1, -360, 1, 0),
+		Size = UDim2.new(1, -500, 1, 0),
 		Font = Enum.Font.GothamBold,
 		RichText = true,
 		Text = SelectedMode or "panel",
@@ -13923,15 +16049,47 @@ local buildOK, buildErr = pcall(function()
 		Parent = titleBar,
 	})
 
+	local statChip = Create("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -366, 0.5, 0),
+		Size = UDim2.fromOffset(92, 24),
+		BackgroundColor3 = Theme.Element,
+		BorderSizePixel = 0,
+		Font = Enum.Font.GothamMedium,
+		Text = "-- fps",
+		TextSize = 10,
+		TextColor3 = Theme.TextDim,
+		Parent = titleBar,
+	})
+	round(statChip, 12)
+	do
+		local frames, t0, shown = 0, os.clock(), ""
+		bind(RunService.RenderStepped, function()
+			frames += 1
+			local now = os.clock()
+			if now - t0 >= 0.5 then
+				local fps = math.floor(frames / (now - t0) + 0.5)
+				frames, t0 = 0, now
+				local ping = 0
+				pcall(function()
+					ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue() + 0.5)
+				end)
+				shown = ("%d fps  %dms"):format(fps, ping)
+				statChip.Text = shown
+				statChip.TextColor3 = fps >= 50 and Theme.Good or (fps >= 30 and Theme.Warn or Theme.Danger)
+			end
+		end)
+	end
+
 	local searchHolder = Create("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -116, 0.5, 0),
-		Size = UDim2.fromOffset(200, 30),
+		Position = UDim2.new(1, -120, 0.5, 0),
+		Size = UDim2.fromOffset(236, 34),
 		BackgroundColor3 = Theme.Element,
 		BorderSizePixel = 0,
 		Parent = titleBar,
 	})
-	roundSoft(searchHolder, 8)
+	roundSoft(searchHolder, 10)
 	local searchStroke = stroke(searchHolder, Theme.Stroke, 1, 0.5)
 
 	local searchBox = Create("TextBox", {
@@ -14108,17 +16266,6 @@ local buildOK, buildErr = pcall(function()
 		})
 	end
 
-	-- thin accent line across the top of the window
-	local topLine = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, 2),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.25,
-		BorderSizePixel = 0,
-		ZIndex = 6,
-		Parent = main,
-	})
-	gradient(topLine, Theme.Accent, Theme.Accent2, 0)
-
 	local content = Create("Frame", {
 		Position = UDim2.new(0, 0, 0, TITLE_H),
 		Size = UDim2.new(1, 0, 1, -TITLE_H),
@@ -14143,9 +16290,11 @@ local buildOK, buildErr = pcall(function()
 		["fight baseplate"] = { movement = "Movement", ["combat flags"] = "Combat", combat = "Combat", ["misc remote"] = "Remotes", ["admin / fly remotes"] = "Remotes" },
 		["ring farm"] = { auto = "Farming", ["one-shot"] = "Farming", ["afk / pets"] = "Idle" },
 		["fake an egg"] = { auto = "Automation", sell = "Automation", ["eggs / blocks"] = "Eggs", ["fuse / steal"] = "Eggs", progression = "Progress", misc = "Progress" },
-		["precise basketball"] = { shooting = "Shooting", meter = "Shooting", defense = "Defense", dribble = "Dribble", player = "Player", live = "Live", passing = "Passing", rebound = "Passing", ["auto shoot"] = "Shooting", ["court edge"] = "Dribble", takeover = "Takeover", state = "Info", notes = "Info" },
+		["precise basketball"] = { preset = "Presets", shooting = "Shooting", meter = "Shooting", defense = "Defense", dribble = "Dribble", player = "Player", live = "Live", passing = "Passing", rebound = "Passing", ["auto shoot"] = "Shooting", ["court edge"] = "Dribble", takeover = "Takeover", state = "Info", notes = "Info" },
 		["football fusion 3"] = { movement = "Movement", ["jump & dive"] = "Movement", catch = "Catch", defense = "Defense", ["ball carrier"] = "Carrier", quarterback = "Quarterback", uniform = "Uniform", ["live state"] = "Info", remotes = "Info", notes = "Info" },
 		["ragdoll mma"] = { status = "Overview", autofarm = "Auto", ["optional auto"] = "Auto", survive = "Combat", manual = "Combat", ["grab / throw / slam"] = "Combat", ["blatant pack"] = "Combat", field = "World", notes = "Info" },
+		["half punch"] = { status = "Overview", aura = "Combat", offense = "Combat", ["power config"] = "Power", movement = "Movement", survive = "Survive", esp = "Visuals", admin = "Admin", notes = "Info" },
+		["spiderman"] = { ["web swing"] = "Swing", ["web tricks"] = "Tricks", wall = "Wall", ["spider-sense"] = "Sense", notes = "Info" },
 		["basketball"] = { offense = "Offense", defense = "Defense", movement = "Movement", ball = "Ball", probe = "Info", notes = "Info" },
 		["car soccer"] = { boost = "Drive", drive = "Drive", aerial = "Aerial", visual = "Visuals", probe = "Info", notes = "Info" },
 		["fight in a town"] = { presets = "Smart Combat", ["smart combat"] = "Smart Combat", ["target rules"] = "Smart Combat", ["combo + timing"] = "Smart Combat", ["legacy aura"] = "Legacy Aura", position = "Legacy Aura", hitbox = "Hitbox", techniques = "Techniques", defense = "Defense", ["movement · core"] = "Movement", ["movement · power"] = "Speed & Flight", visual = "Visuals", tools = "Tools" },
@@ -14239,7 +16388,7 @@ local buildOK, buildErr = pcall(function()
 
 	local function makePill(entry, name, order)
 		local pill = Create("TextButton", {
-			Size = UDim2.new(0, 0, 0, 28),
+			Size = UDim2.new(0, 0, 0, 30),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = Theme.Element,
 			BorderSizePixel = 0,
@@ -14252,8 +16401,8 @@ local buildOK, buildErr = pcall(function()
 			LayoutOrder = order,
 			Parent = entry.Bar,
 		})
-		roundSoft(pill, 8)
-		Create("UIPadding", { PaddingLeft = UDim.new(0, 13), PaddingRight = UDim.new(0, 13), Parent = pill })
+		roundSoft(pill, 12)
+		Create("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), Parent = pill })
 		local pillStroke = stroke(pill, Theme.Stroke, 1, 0.6)
 		local cat = { Name = name, Pill = pill, Stroke = pillStroke, Count = 0, Entry = entry }
 		pill.MouseButton1Click:Connect(function()
@@ -14283,6 +16432,7 @@ local buildOK, buildErr = pcall(function()
 		if not pages[name] then
 			return
 		end
+		local prevTab = activeTab
 		activeTab = name
 		local function esc(t)
 			return (tostring(t):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
@@ -14294,15 +16444,20 @@ local buildOK, buildErr = pcall(function()
 			page.Frame.Visible = show
 			if show then
 				page.Frame.CanvasPosition = Vector2.new()
+				if prevTab ~= name then
+					page.Frame.Position = UDim2.new(0, 14, 0, 18)
+					play(page.Frame, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.new(0, 14, 0, 6) })
+				end
 			end
 		end
 		for tabName, ref in pairs(tabButtons) do
 			local on = tabName == name
 			play(ref.Label, Tween.Mid, { TextColor3 = on and Theme.Text or Theme.TextDim })
+			play(ref.Glyph, Tween.Mid, { BackgroundColor3 = on and Theme.Accent or Theme.AccentDim, TextColor3 = on and Theme.Snow or Theme.AccentGlow })
 			play(ref.Button, Tween.Mid, { BackgroundTransparency = on and 0 or 1 })
 			play(ref.Bar, Tween.Mid, {
 				BackgroundTransparency = on and 0 or 1,
-				Size = on and UDim2.fromOffset(3, 18) or UDim2.fromOffset(3, 6),
+				Size = on and UDim2.fromOffset(3, 22) or UDim2.fromOffset(3, 6),
 			})
 		end
 		applySearch(searchBox.Text)
@@ -14330,7 +16485,7 @@ local buildOK, buildErr = pcall(function()
 		end
 
 		local btn = Create("TextButton", {
-			Size = UDim2.new(1, 0, 0, 36),
+			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundColor3 = Theme.ElementActive,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
@@ -14339,7 +16494,8 @@ local buildOK, buildErr = pcall(function()
 			LayoutOrder = layoutOrder,
 			Parent = navHost,
 		})
-		roundSoft(btn, 9)
+		roundSoft(btn, 11)
+		gradient(btn, Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 236, 255), 0)
 
 		local bar = Create("Frame", {
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -14352,10 +16508,23 @@ local buildOK, buildErr = pcall(function()
 		})
 		round(bar, 2)
 
+		local glyph = Create("TextLabel", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 12, 0.5, 0),
+			Size = UDim2.fromOffset(24, 24),
+			BackgroundColor3 = Theme.AccentDim,
+			BorderSizePixel = 0,
+			Font = Enum.Font.GothamBold,
+			Text = string.upper(string.sub(name, 1, 1)),
+			TextSize = 12,
+			TextColor3 = Theme.AccentGlow,
+			Parent = btn,
+		})
+		round(glyph, 8)
 		local label = Create("TextLabel", {
 			BackgroundTransparency = 1,
-			Position = UDim2.new(0, 16, 0, 0),
-			Size = UDim2.new(1, -52, 1, 0),
+			Position = UDim2.new(0, 46, 0, 0),
+			Size = UDim2.new(1, -78, 1, 0),
 			Font = Enum.Font.GothamMedium,
 			Text = name,
 			TextSize = 12,
@@ -14406,7 +16575,7 @@ local buildOK, buildErr = pcall(function()
 			Size = UDim2.new(1, -22, 1, -10),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
-			ScrollBarThickness = 3,
+			ScrollBarThickness = 4,
 			ClipsDescendants = true,
 			ScrollBarImageColor3 = Theme.Accent,
 			ScrollBarImageTransparency = 0.45,
@@ -14423,6 +16592,8 @@ local buildOK, buildErr = pcall(function()
 			Parent = page,
 		})
 		Create("UIPadding", {
+			PaddingTop = UDim.new(0, 3),
+			PaddingLeft = UDim.new(0, 3),
 			PaddingBottom = UDim.new(0, 16),
 			PaddingRight = UDim.new(0, 10),
 			Parent = page,
@@ -14439,23 +16610,27 @@ local buildOK, buildErr = pcall(function()
 			Parent = page,
 		})
 
-		local bar = Create("Frame", {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
+		local bar = Create("ScrollingFrame", {
+			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
+			ScrollBarThickness = 0,
+			ScrollingDirection = Enum.ScrollingDirection.X,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.X,
+			ElasticBehavior = Enum.ElasticBehavior.Never,
 			LayoutOrder = 0,
 			Visible = false,
 			Parent = page,
 		})
 		Create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			Wraps = true,
-			Padding = UDim.new(0, 6),
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Parent = bar,
 		})
-		Create("UIPadding", { PaddingBottom = UDim.new(0, 6), Parent = bar })
+		Create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), Parent = bar })
 		local implicit = { Header = nil, Container = nil, Items = {}, Lower = "", Collapsed = false }
 		local entry = {
 			Frame = page, Name = name, Order = order, Items = {}, Sections = { implicit }, Current = implicit,
@@ -14464,7 +16639,7 @@ local buildOK, buildErr = pcall(function()
 		}
 		pages[name] = entry
 		tabButtons[name] = {
-			Button = btn, Label = label, Bar = bar, Badge = badge, BadgeText = badgeText,
+			Button = btn, Label = label, Bar = bar, Badge = badge, BadgeText = badgeText, Glyph = glyph,
 		}
 		return entry
 	end
@@ -14520,15 +16695,24 @@ local buildOK, buildErr = pcall(function()
 		})
 		Create("TextLabel", {
 			BackgroundTransparency = 1,
-			Position = UDim2.new(0, 22, 0, 4),
-			Size = UDim2.new(1, -70, 1, -4),
+			Position = UDim2.new(0, 36, 0, 4),
+			Size = UDim2.new(1, -84, 1, -4),
 			Font = Enum.Font.GothamBold,
 			Text = string.upper(title),
-			TextSize = 10,
-			TextColor3 = Theme.Gold or Theme.TextDim,
+			TextSize = 11,
+			TextColor3 = Theme.AccentGlow,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = header,
 		})
+		local sectionDot = Create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 24, 0.5, 2),
+			Size = UDim2.fromOffset(6, 6),
+			BackgroundColor3 = Theme.Accent,
+			BorderSizePixel = 0,
+			Parent = header,
+		})
+		round(sectionDot, 3)
 		local countLabel = Create("TextLabel", {
 			AnchorPoint = Vector2.new(1, 0),
 			BackgroundTransparency = 1,
@@ -14603,8 +16787,9 @@ local buildOK, buildErr = pcall(function()
 			LayoutOrder = nextOrder(page),
 			Parent = page.Container or page.Frame,
 		})
-		roundSoft(card, 10)
+		roundSoft(card, 12)
 		local cardStroke = stroke(card, Theme.Stroke, 1, 0.55)
+		gradient(card, Color3.fromRGB(255, 255, 255), Color3.fromRGB(218, 236, 247), 90)
 
 		card.MouseEnter:Connect(function()
 			play(card, Tween.Mid, { BackgroundColor3 = Theme.ElementHover })
@@ -14637,7 +16822,7 @@ local buildOK, buildErr = pcall(function()
 		round(accentBar, 2)
 
 		local textCol = Create("Frame", {
-			Size = UDim2.new(1, -74, 0, 0),
+			Size = UDim2.new(1, -82, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			Parent = card,
@@ -14665,7 +16850,7 @@ local buildOK, buildErr = pcall(function()
 			LayoutOrder = 1,
 			Parent = textCol,
 		})
-		if description then
+		if false and description then
 			Create("TextLabel", {
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
@@ -14685,27 +16870,28 @@ local buildOK, buildErr = pcall(function()
 		local pill = Create("Frame", {
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -14, 0.5, 0),
-			Size = UDim2.fromOffset(40, 22),
+			Size = UDim2.fromOffset(46, 26),
 			BackgroundColor3 = on and Theme.Accent or Theme.Off,
 			BorderSizePixel = 0,
 			Parent = card,
 		})
-		round(pill, 11)
+		round(pill, 13)
+		gradient(pill, Color3.fromRGB(255, 255, 255), Color3.fromRGB(186, 226, 246), 0)
 		local knob = Create("Frame", {
 			AnchorPoint = Vector2.new(0, 0.5),
-			Size = UDim2.fromOffset(16, 16),
-			Position = on and UDim2.new(1, -19, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+			Size = UDim2.fromOffset(20, 20),
+			Position = on and UDim2.new(1, -23, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
 			BackgroundColor3 = on and Color3.new(1, 1, 1) or Color3.fromRGB(188, 194, 208),
 			BorderSizePixel = 0,
 			Parent = pill,
 		})
-		round(knob, 8)
+		round(knob, 10)
 
 		local function set(state, silent)
 			on = state and true or false
 			play(pill, Tween.Mid, { BackgroundColor3 = on and Theme.Accent or Theme.Off })
 			play(knob, Tween.Mid, {
-				Position = on and UDim2.new(1, -19, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+				Position = on and UDim2.new(1, -23, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
 				BackgroundColor3 = on and Color3.new(1, 1, 1) or Color3.fromRGB(188, 194, 208),
 			})
 			play(accentBar, Tween.Mid, { BackgroundTransparency = on and 0 or 1 })
@@ -14787,31 +16973,31 @@ local buildOK, buildErr = pcall(function()
 
 		local track = Create("Frame", {
 			Position = UDim2.new(0, 15, 0, 43),
-			Size = UDim2.new(1, -30, 0, 6),
+			Size = UDim2.new(1, -30, 0, 8),
 			BackgroundColor3 = Theme.Off,
 			BorderSizePixel = 0,
 			Parent = card,
 		})
-		round(track, 3)
+		round(track, 4)
 		local fill = Create("Frame", {
 			Size = UDim2.fromScale(0, 1),
 			BackgroundColor3 = Color3.new(1, 1, 1),
 			BorderSizePixel = 0,
 			Parent = track,
 		})
-		round(fill, 3)
+		round(fill, 4)
 		gradient(fill, Theme.AccentSoft, Theme.AccentGlow, 0)
 
 		local knob = Create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromOffset(14, 14),
+			Size = UDim2.fromOffset(18, 18),
 			Position = UDim2.new(0, 0, 0.5, 0),
 			BackgroundColor3 = Color3.fromRGB(250, 252, 255),
 			BorderSizePixel = 0,
 			ZIndex = 2,
 			Parent = track,
 		})
-		round(knob, 7)
+		round(knob, 9)
 		local knobStroke = stroke(knob, Theme.Accent, 2, 0.35)
 
 		local function draw()
@@ -14946,6 +17132,9 @@ local buildOK, buildErr = pcall(function()
 		})
 		round(edge, 2)
 		registerItem(page, card, "", card)
+		if #tostring(text) > 60 then
+			card.Visible = false
+		end
 		return card
 	end
 
@@ -15163,9 +17352,9 @@ local buildOK, buildErr = pcall(function()
 
 		-- ===== christmas layer: prefs, snow, garland, holiday card =====
 		local UIPrefs = {
-			Preset = "Evergreen", Hue = 0, Opacity = 100, Round = 100, SideW = 184,
+			Preset = "Deep Glass Black", Pal = 3, Hue = 0, Opacity = 100, Round = 125, SideW = 184,
 			Snow = true, SnowCount = 36, SnowSpeed = 100, ScreenSnow = false,
-			Garland = true, Festive = true, Calm = false,
+			Garland = false, Festive = true, Calm = false,
 		}
 		local PREFS_FILE = "nullhub_appearance.json"
 		local PREF_DEFAULTS = {}
@@ -15184,8 +17373,19 @@ local buildOK, buildErr = pcall(function()
 					end
 				end
 			end)
+			local savedPal = nil
+			pcall(function()
+				if readfile and isfile and isfile(PREFS_FILE) then
+					savedPal = HttpService:JSONDecode(readfile(PREFS_FILE)).Pal
+				end
+			end)
+			if savedPal ~= 3 then
+				UIPrefs.Preset = "Deep Glass Black" -- saved colours from before the glass palette are replaced once
+				UIPrefs.Hue = 0
+			end
+			UIPrefs.Pal = 3
 			if not NH.ThemePresets[UIPrefs.Preset] then
-				UIPrefs.Preset = "Evergreen"
+				UIPrefs.Preset = "Deep Glass Black"
 			end
 		end
 
@@ -15229,7 +17429,7 @@ local buildOK, buildErr = pcall(function()
 		})
 		do
 			local palette = { Theme.Red, Theme.Warm, Theme.Pine, Theme.Snow }
-			local count = 28
+			local count = 0 -- the string of lights is removed
 			for i = 1, count do
 				local frac = (i - 0.5) / count
 				local col = palette[(i - 1) % #palette + 1]
@@ -15385,13 +17585,13 @@ local buildOK, buildErr = pcall(function()
 			screenSnow.SetCount(UIPrefs.ScreenSnow and math.floor(UIPrefs.SnowCount * 1.2) or 0)
 			screenSnow.SetEnabled(UIPrefs.ScreenSnow)
 
-			garland.Visible = UIPrefs.Garland
+			garland.Visible = false
 			festive.Visible = UIPrefs.Festive
 		end
 
 		local function currentSpec()
-			local base = NH.ThemePresets[UIPrefs.Preset] or NH.ThemePresets["Evergreen"]
-			local spec = { bg = base.bg, accent = base.accent, accent2 = base.accent2, text = base.text }
+			local base = NH.ThemePresets[UIPrefs.Preset] or NH.ThemePresets["Deep Glass Black"]
+			local spec = { bg = base.bg, accent = base.accent, accent2 = base.accent2, text = base.text, glass = base.glass or 0 }
 			if UIPrefs.Hue > 0 then
 				local _, s1, v1 = base.accent:ToHSV()
 				local _, s2, v2 = base.accent2:ToHSV()
@@ -15412,7 +17612,9 @@ local buildOK, buildErr = pcall(function()
 				while themeQueued do
 					themeQueued = false
 					task.wait(0.08)
-					NH.themeApply(currentSpec(), gui)
+					local spec = currentSpec()
+					NH.themeApply(spec, gui)
+					pcall(NH.glassApply, gui, spec.glass)
 					for _, pg in pairs(pages) do
 						paintPills(pg)
 					end
@@ -17095,6 +19297,12 @@ local buildOK, buildErr = pcall(function()
 		utilityPage = addTab("Utility", nextTabOrder())
 		settingsPage = addTab("Settings", nextTabOrder())
 		defaultTab = "Basketball"
+	elseif SelectedMode == "Half Punch" then
+		NH.HP.page = addTab("Half Punch", nextTabOrder())
+		NH.HP.spage = addTab("Spiderman", nextTabOrder())
+		utilityPage = addTab("Utility", nextTabOrder())
+		settingsPage = addTab("Settings", nextTabOrder())
+		defaultTab = "Half Punch"
 	elseif SelectedMode == "Car Soccer" then
 		sidePage = addTab("Car Soccer", nextTabOrder())
 		utilityPage = addTab("Utility", nextTabOrder())
@@ -17156,8 +19364,6 @@ local buildOK, buildErr = pcall(function()
 		track("slider", "SnowSpeed", addSlider(appearancePage, "Snow Speed (%)", 30, 220, UIPrefs.SnowSpeed, pref("SnowSpeed")))
 		track("toggle", "ScreenSnow", addToggle(appearancePage, "Screen Snow", UIPrefs.ScreenSnow, pref("ScreenSnow"),
 			"Lets it snow across your whole screen, behind the menu"))
-		track("toggle", "Garland", addToggle(appearancePage, "Garland Lights", UIPrefs.Garland, pref("Garland"),
-			"A string of twinkling lights along the top edge"))
 		track("toggle", "Festive", addToggle(appearancePage, "Holiday Card", UIPrefs.Festive, pref("Festive"),
 			"The little tree and countdown in the sidebar"))
 		track("toggle", "Calm", addToggle(appearancePage, "Calm Mode", UIPrefs.Calm, pref("Calm"),
@@ -19067,10 +21273,489 @@ local buildOK, buildErr = pcall(function()
 	end
 	end
 
+	if SelectedMode == "Half Punch" and NH.HP.spage then
+	local okBlock, errBlock = pcall(function()
+		local H = NH.HP
+		local S = H.S
+		local sp = H.spage
+		H.Active = true
+
+		addSection(sp, "web swing")
+
+		addToggle(sp, "Spiderman Mode", false, function(on)
+			S.On = on
+			if not on then
+				H.swingStop()
+				S.zip, S.yank, S.climbHeld = nil, nil, false
+				H.webClear()
+			end
+			notify("Spiderman", on and "keys live: hold swing, tap zip / yank / leap, hold climb" or "off", on and Theme.Danger or Theme.Accent)
+		end, "Turns on all the keys below. They only fire when the game is not using the key for something else.")
+
+		addKeybind(sp, "Swing Key (hold)", S.SwingKey, function(key)
+			S.SwingKey = key
+		end)
+
+		addSlider(sp, "Swing Boost", 0, 80, 25, function(v)
+			S.SwingBoost = v
+		end)
+
+		addSlider(sp, "Rope Length %", 40, 100, 85, function(v)
+			S.RopeLen = v / 100
+		end)
+
+		addToggle(sp, "Sky Anchor", true, function(on)
+			S.SkyAnchor = on
+		end, "If nothing is under the crosshair the web sticks to a point up and ahead, so you can swing from open air")
+
+		addSection(sp, "web tricks")
+
+		addKeybind(sp, "Web Zip Key", S.ZipKey, function(key)
+			S.ZipKey = key
+		end)
+
+		addSlider(sp, "Zip Speed", 60, 300, 150, function(v)
+			S.ZipSpeed = v
+		end)
+
+		addKeybind(sp, "Web Yank Key", S.YankKey, function(key)
+			S.YankKey = key
+		end)
+
+		addSlider(sp, "Yank Pull Speed", 30, 160, 90, function(v)
+			S.YankSpeed = v
+		end)
+
+		addSlider(sp, "Yank Range", 30, 300, 120, function(v)
+			S.YankRange = v
+		end)
+
+		addKeybind(sp, "Leap Key", S.LeapKey, function(key)
+			S.LeapKey = key
+		end)
+
+		addSlider(sp, "Leap Power", 40, 200, 90, function(v)
+			S.LeapSpeed = v
+			S.LeapUp = v * 0.6
+		end)
+
+		addSection(sp, "wall")
+
+		addKeybind(sp, "Climb Key (hold)", S.ClimbKey, function(key)
+			S.ClimbKey = key
+		end)
+
+		addSlider(sp, "Climb Speed", 10, 80, 28, function(v)
+			S.ClimbSpeed = v
+		end)
+
+		addSection(sp, "spider-sense")
+
+		addToggle(sp, "Spider-Sense Warning", true, function(on)
+			S.Sense = on
+		end, "Red warning when an enemy within range is running at you faster than 25 studs/s")
+
+		addSlider(sp, "Sense Range", 15, 120, 45, function(v)
+			S.SenseRange = v
+		end)
+
+		addToggle(sp, "Auto Sidestep", false, function(on)
+			S.AutoDodge = on
+		end, "Throws you sideways and up when the warning fires (0.7s cooldown)")
+
+		addButton(sp, "Spiderman Status", function()
+			notify("Spiderman", ("%s | swings %d"):format(S.Why, S.Swings), Theme.Accent)
+		end)
+
+		addSection(sp, "notes")
+
+		addParagraph(sp,
+			"All of this moves your own ragdoll by editing part velocities and positions on your client, the same way the dive does. " ..
+			"The web line is a local neon part only you see. Web Yank moves the enemy on YOUR screen; whether it moves for everyone " ..
+			"depends on who the game gives their physics to, so test it on a friend first. Not run in game yet.")
+	end)
+	if not okBlock then
+		warn("[Null Hub] section failed (Spiderman): " .. tostring(errBlock))
+		notify("Section error", string.sub(tostring(errBlock), 1, 140), Theme.Danger)
+	end
+	end
+
+	if SelectedMode == "Half Punch" and NH.HP.page then
+	local okBlock, errBlock = pcall(function()
+		local H = NH.HP
+		local pg = H.page
+		H.Active = true
+
+		addSection(pg, "status")
+
+		addButton(pg, "Scan / Status", function()
+			local text = H.status()
+			notify("Half Punch", text, H.config() and Theme.Good or Theme.Warn)
+		end)
+
+		addButton(pg, "Turn Everything Off + Restore", function()
+			H.off()
+			H.Active = true
+			notify("Half Punch", "all features off, your attributes and the Config values put back", Theme.Accent)
+		end)
+
+		addSection(pg, "aura")
+
+		addToggle(pg, "Hit Aura", false, function(on)
+			H.AuraOn = on
+			notify("Hit Aura", on and "firing the Hit remote at enemies in range" or "off", on and Theme.Danger or Theme.Accent)
+		end, "Fires the same Hit remote the game's own punch code fires: your hand, their body part, a speed vector")
+
+		addSlider(pg, "Aura Range", 4, 60, 14, function(v)
+			H.AuraRange = v
+		end)
+
+		addSlider(pg, "Aura Rate (ms)", 60, 600, 260, function(v)
+			H.AuraRate = v / 1000
+		end)
+
+		addSlider(pg, "Aura Speed", 20, 90, 85, function(v)
+			H.AuraForce = v
+		end)
+
+		addDropdown(pg, "Aim At", { "Head", "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg" }, 1, function(name)
+			H.AuraPart = name
+		end)
+
+		addDropdown(pg, "Target Pick", { "Nearest", "Lowest Consciousness", "All In Range" }, 1, function(name)
+			H.AuraPick = name
+		end)
+
+		addToggle(pg, "Include Teammates / Other Matches", false, function(on)
+			H.AuraEveryone = on
+		end, "Off = only the fighters the game colours red for you")
+
+		addButton(pg, "Hit Status", function()
+			notify("Hit Aura", ("fired %d, landed %d (landed = their health or consciousness really dropped) | %s"):format(H.Fired, H.Landed, H.LastAura), H.Landed > 0 and Theme.Good or Theme.Warn)
+		end)
+
+		addSection(pg, "offense")
+
+		addToggle(pg, "Super Punch", false, function(on)
+			H.SuperPunch = on
+			notify("Super Punch", on and "your swinging hands get thrown at the nearest enemy" or "off", Theme.Accent)
+		end, "Only boosts a hand that is already moving toward an enemy within 18 studs; the game's own hit code then fires")
+
+		addSlider(pg, "Hand Boost", 30, 120, 70, function(v)
+			H.HandBoost = v
+		end)
+
+		addToggle(pg, "Superman Punch", false, function(on)
+			H.SupermanOn = on
+			notify("Superman Punch", on and "press your key to dive at the nearest enemy's head" or "off", on and Theme.Danger or Theme.Accent)
+		end, "Flies you head-first at the nearest enemy and fires both hands at their head the moment you are in reach")
+
+		addKeybind(pg, "Superman Key", H.SupermanKey, function(key)
+			H.SupermanKey = key
+		end)
+
+		addSlider(pg, "Dive Speed", 60, 250, 140, function(v)
+			H.DiveSpeed = v
+		end)
+
+		addSlider(pg, "Dive Range", 50, 500, 300, function(v)
+			H.DiveRange = v
+		end)
+
+		addButton(pg, "Superman Status", function()
+			notify("Superman Punch", H.DiveWhy, Theme.Accent)
+		end)
+
+		addToggle(pg, "Dropkick", false, function(on)
+			H.DropOn = on
+			notify("Dropkick", on and "press your key to fly feet-first at the nearest enemy's stomach" or "off", on and Theme.Danger or Theme.Accent)
+		end, "Lays you on your back with both legs pointing at the nearest enemy and kicks their stomach with feet and shins on contact")
+
+		addKeybind(pg, "Dropkick Key", H.DropKey, function(key)
+			H.DropKey = key
+		end)
+
+		addSlider(pg, "Dropkick Speed", 60, 250, 140, function(v)
+			H.DropSpeed = v
+		end)
+
+		addButton(pg, "Dropkick Status", function()
+			notify("Dropkick", H.DropWhy, Theme.Accent)
+		end)
+
+		addToggle(pg, "Stick To Nearest Enemy", false, function(on)
+			H.Stick = on
+			notify("Stick", on and "you are placed behind the nearest enemy every frame" or "off", on and Theme.Danger or Theme.Accent)
+		end, "Keeps you in range so the aura and punches connect")
+
+		addSlider(pg, "Stick Distance", 2, 10, 3, function(v)
+			H.StickDist = v
+		end)
+
+		addToggle(pg, "Pistol Aura", false, function(on)
+			H.PistolAura = on
+			notify("Pistol Aura", on and "needs a real pistol on you (HP_Pistol)" or "off", Theme.Accent)
+		end, "Fires PistolFire at the nearest enemy head with the game's own PistolRay line check")
+
+		addToggle(pg, "ALL-IN", false, function(on)
+			H.AllIn = on
+			notify("ALL-IN", on and "aura + stick + super punch + pistol + free stamina + no collapse (turn on Hit Aura too for the remote hits)" or "off", on and Theme.Danger or Theme.Accent)
+		end, "Stacks the whole offense and defense kit")
+
+		addSection(pg, "power config")
+
+		addToggle(pg, "Long Arms", false, function(on)
+			H.ReachOn = on
+			local ok, why = H.pack("Reach", on, H.ReachK)
+			notify("Long Arms", ok and (on and ("reach x" .. H.ReachK) or "restored") or why, ok and Theme.Accent or Theme.Warn)
+		end, "Scales the game's own arm reach values (ArmMax / ArmHorizontal / ArmMin / Thrust)")
+
+		addSlider(pg, "Reach x", 1, 4, 2, function(v)
+			H.ReachK = v
+			if H.ReachOn then
+				H.pack("Reach", true, v)
+			end
+		end)
+
+		addToggle(pg, "Strong Arms", false, function(on)
+			H.PowerOn = on
+			local ok, why = H.pack("Power", on, H.PowerK)
+			notify("Strong Arms", ok and (on and ("arm power x" .. H.PowerK) or "restored") or why, ok and Theme.Accent or Theme.Warn)
+		end, "Scales ArmForce, ArmResponsiveness, ArmMaxVelocity and the aim speeds")
+
+		addSlider(pg, "Arm Power x", 1, 4, 2, function(v)
+			H.PowerK = v
+			if H.PowerOn then
+				H.pack("Power", true, v)
+			end
+		end)
+
+		addToggle(pg, "Fast Hits", false, function(on)
+			local ok, why = H.pack("FastHits", on)
+			notify("Fast Hits", ok and (on and "hit cooldown 0.03, min speed 2 on your client" or "restored") or why, ok and Theme.Accent or Theme.Warn)
+		end, "Your client sends more hits; the server still applies its own limits")
+
+		addToggle(pg, "Free Stamina Costs", false, function(on)
+			local ok, why = H.pack("FreeStamina", on)
+			notify("Free Stamina", ok and (on and "thrust, kick, jump, sprint, swing cost 0" or "restored") or why, ok and Theme.Accent or Theme.Warn)
+		end)
+
+		addToggle(pg, "Slam Boost", false, function(on)
+			local ok, why = H.pack("SlamBoost", on)
+			notify("Slam Boost", ok and (on and "slam window 5s, min impulse 150" or "restored") or why, ok and Theme.Accent or Theme.Warn)
+		end)
+
+		addToggle(pg, "Sticky Grab", false, function(on)
+			local ok, why = H.pack("StickyGrab", on)
+			notify("Sticky Grab", ok and (on and "grab break distance and time x10, hold time 60" or "restored") or why, ok and Theme.Accent or Theme.Warn)
+		end)
+
+		addToggle(pg, "No Grab Cooldown", false, function(on)
+			local ok, why = H.pack("NoGrabWait", on)
+			notify("No Grab Cooldown", ok and (on and "fighter and held-prop cooldown 0 on your client" or "restored") or why, ok and Theme.Accent or Theme.Warn)
+		end)
+
+		addToggle(pg, "Max Grab Strength", false, function(on)
+			H.MaxGrab = on
+		end, "Sets HP_GrabStrength and HP_UpgradeGrab on your character so one hand can lift")
+
+		addToggle(pg, "Max Hit Force", false, function(on)
+			local cap = H.maxForce(on)
+			if on then
+				H.AuraOn, H.SuperPunch = true, true
+				notify("Max Hit Force", ("aura at the game's cap of %d, hand boost 120, arm power x3, fast hits, slam boost; aura and super punch switched on"):format(cap), Theme.Danger)
+			else
+				notify("Max Hit Force", "restored (aura and super punch left as they are)", Theme.Accent)
+			end
+		end, "The server decides the final force; this sends the strongest hits the game allows from your side")
+
+		addToggle(pg, "Max Knockback", false, function(on)
+			H.MaxKB = on
+			if on then
+				local C = H.config()
+				H.admin("Knockback", (C and C.KnockbackMax) or 100, "Me")
+			end
+		end, "Holds HP_Knockback at Config.KnockbackMax on you and asks the Admin remote for it once; the probe tells you if the server changed it")
+
+		addSection(pg, "movement")
+
+		addToggle(pg, "Fly", false, function(on)
+			H.FlyOn = on
+			notify("Fly", on and "jump = up, crouch = down, sprint = double (uses the speed slider)" or "off", Theme.Accent)
+		end, "Sets HP_Fly on your character; the game's own controller does the flying")
+
+		addToggle(pg, "Speed Boost", false, function(on)
+			H.SpeedOn = on
+		end)
+
+		addSlider(pg, "Speed / Fly x", 1, 12, 2, function(v)
+			H.SpeedMult = v
+		end)
+
+		addToggle(pg, "Jump Boost", false, function(on)
+			H.JumpOn = on
+		end)
+
+		addSlider(pg, "Jump x", 1, 6, 2, function(v)
+			H.JumpMult = v
+		end)
+
+		addToggle(pg, "Infinite Stamina", false, function(on)
+			H.StamOn = on
+		end)
+
+		addToggle(pg, "Heavy Body", false, function(on)
+			H.SizeOn = on
+			notify("Heavy Body", on and "size multiplier on your physics only; the model is not scaled" or "off", Theme.Accent)
+		end, "HP_AdminSize multiplies your speed, arm force and balance in the controller")
+
+		addSlider(pg, "Body Size x", 1, 6, 2, function(v)
+			H.SizeMult = v
+		end)
+
+		addSection(pg, "survive")
+
+		addToggle(pg, "No Collapse", false, function(on)
+			H.NoCollapse = on
+			notify("No Collapse", on and "your own muscles stay on even when the server marks you KO (cosmetic and physical only)" or "off", Theme.Accent)
+		end, "Holds Unconscious, Tonus and Consciousness locally; the server's health is not touched")
+
+		addToggle(pg, "Invincible", false, function(on)
+			H.GodReq = on
+			if not on then
+				H.GodOn = false
+			end
+			-- ask the server first (same call the game's own Invincible admin button makes), hold the flag locally afterwards
+			H.admin("God", on, "Me")
+			if on then
+				H.NoCollapse = true
+				task.delay(1.0, function()
+					if H.GodReq then
+						H.GodOn = true
+					end
+				end)
+			end
+			notify("Invincible", on and "asked the server for HP_God; the next notice says whether it answered. No Collapse is on as the fallback" or "off", on and Theme.Danger or Theme.Accent)
+		end, "Damage is worked out on the server, so the only real invincibility is the server setting HP_God on you")
+
+		addToggle(pg, "Anti Freeze", false, function(on)
+			H.AntiFreeze = on
+		end)
+
+		addToggle(pg, "Soft Touch (no walk-up hits)", false, function(on)
+			local ok, why = H.pack("SoftTouch", on)
+			notify("Soft Touch", ok and (on and "body bumps below 25 studs/s no longer send a Hit; swung fists still do. Do not combine with Fast Hits" or "restored") or why, ok and Theme.Accent or Theme.Warn)
+		end, "The game sends a Hit for any body contact faster than MinHitSpeed (5), and walking is already about 8")
+
+		addSection(pg, "esp")
+
+		addToggle(pg, "Fighter ESP", false, function(on)
+			H.ESP = on
+		end, "Highlight and a name / distance / health / consciousness label on every fighter")
+
+		addToggle(pg, "Show Teammates", false, function(on)
+			H.ESPAllies = on
+		end)
+
+		addSection(pg, "admin")
+
+		local adminAction, adminValue, adminTarget = "Speed", 5, "Me"
+		addDropdown(pg, "Admin Action", { "Speed", "Knockback", "GrabStrength", "Size", "MaxUpgrades", "SpawnDummy", "SpawnFighter", "ClearNPCs" }, 1, function(name)
+			adminAction = name
+		end)
+		addSlider(pg, "Admin Value", 0, 100, 5, function(v)
+			adminValue = v
+		end)
+		addDropdown(pg, "Admin Target", { "Me", "All" }, 1, function(name)
+			adminTarget = name
+		end)
+		addButton(pg, "Send Admin Probe", function()
+			H.admin(adminAction, adminValue, adminTarget)
+		end)
+
+		addSection(pg, "notes")
+
+		addParagraph(pg,
+			"Half Punch (PlaceId 73547227876007), read from its own scripts. Movement, fly, speed, jump, size, stamina and grab " ..
+			"strength work by setting the same HP_* character attributes its controller reads every frame, so they are local physics. " ..
+			"The Hit remote takes (your part, their part, a speed vector) and the server decides what to accept, so Hit Status counts a hit as " ..
+			"landed only when the target's health or consciousness really dropped. Config packs edit the game's own Config table on your client. " ..
+			"Not run in game yet. The admin probe only reports which of your attributes changed after the server answered.")
+	end)
+	if not okBlock then
+		warn("[Null Hub] section failed (Half Punch): " .. tostring(errBlock))
+		notify("Section error", string.sub(tostring(errBlock), 1, 140), Theme.Danger)
+	end
+	end
+
 	if SelectedMode == "Precise Basketball" and gymPage then
 	local okBlock, errBlock = pcall(function()
 		local PB = NH.PB
+		-- remember every control on this page by its name so the preset can move the real switches
+		local addToggle = (function(orig)
+			return function(page, name, ...)
+				local ctl = orig(page, name, ...)
+				if page == gymPage then
+					PB._ui[name] = ctl
+				end
+				return ctl
+			end
+		end)(addToggle)
+		local addSlider = (function(orig)
+			return function(page, name, ...)
+				local ctl = orig(page, name, ...)
+				if page == gymPage then
+					PB._ui[name] = ctl
+				end
+				return ctl
+			end
+		end)(addSlider)
+
+		addSection(gymPage, "preset")
+
+		addButton(gymPage, "1v1 PRESET: Turn Everything On", function()
+			local done, missing = PB.applyPreset(true)
+			notify("1v1 Preset", ("%d switches on, sliders set to the tuned values%s"):format(done, #missing > 0 and ("; not found: " .. table.concat(missing, ", ")) or ""), #missing == 0 and Theme.Good or Theme.Warn)
+		end)
+
+		addButton(gymPage, "1v1 PRESET: Turn It Off", function()
+			local done = PB.applyPreset(false)
+			notify("1v1 Preset", ("%d switches off (sliders left where they are)"):format(done), Theme.Accent)
+		end)
+
+		addParagraph(gymPage, "The 1v1 preset turns on: Auto Green (shots and dunks), Anti Contest, Auto Guard Ball Carrier with Anti Screen / Stay In Front / Auto Block / Auto Steal, Auto Dribble with Steer, Chains, Hunt Threes, Step-Back + shoot and Create Separation, Auto Shoot When Open at Max Contest 20%, Takeover, Rebound Assist, Contest Indicator and Live HUD. Smart Pass stays off because there is nobody to pass to.")
+
 		addSection(gymPage, "shooting")
+
+		addToggle(gymPage, "Net Assist (ball starts at the rim)", false, function(on)
+			PB.NetAssist = on
+			if on then
+				notify("Net Assist", PB.installShotHook() and "ShootEvent hook installed; your next shot starts near the rim and is marked green" or ("not active: " .. NH.Hook.why), PB._shotHook and Theme.Good or Theme.Warn)
+			else
+				notify("Net Assist", "off", Theme.Accent)
+			end
+		end, "Rewrites the shot you send: ball start moved next to the rim using the game's own SafeStart, shot marked green")
+
+		addSlider(gymPage, "Net Start Distance", 1.5, 5, 2.6, function(v)
+			PB.NetStartDist = v
+		end)
+
+		addSlider(gymPage, "Net Start Height", 1, 5, 2.2, function(v)
+			PB.NetStartUp = v
+		end)
+
+		addToggle(gymPage, "Net Push (only if you own the ball)", false, function(on)
+			PB.NetPush = on
+			if on then
+				notify("Net Push", PB.installShotHook() and "armed; it only works if your client owns the ball" or ("not active: " .. NH.Hook.why), PB._shotHook and Theme.Good or Theme.Warn)
+			else
+				notify("Net Push", "off", Theme.Accent)
+			end
+		end, "After you shoot, re-aims the real ball at the rim every frame if the game gave your client its physics")
+
+		addButton(gymPage, "Net Status", function()
+			notify("Net", ("%s | assisted shots %d | push frames %d"):format(PB.NetWhy, PB.NetCount, PB.NetPushed), Theme.Accent)
+		end)
 
 		addToggle(gymPage, "Auto Green Shot", false, function(on)
 			PB.AutoGreen = on
@@ -19212,6 +21897,65 @@ local buildOK, buildErr = pcall(function()
 				notify("Auto Dribble", MI and "pressing moves through the game's MobileInput" or "MobileInput not found, using VirtualInputManager key events", MI and Theme.Good or Theme.Warn)
 			end
 		end, "while you hold the ball and a defender is within Dribble Range, plays dribble moves for you. With Move Style on Drive To Hoop, every move is picked to push you toward the hoop you attack, based on whether you are sprinting or pushing forward, and it mixes in sideways moves for variety")
+		addToggle(gymPage, "Anti Out Of Bounds", false, function(on)
+			PB.AntiOOB = on
+		end, "Keeps your position inside the court's CourtBounds part, so the server never sees you step out. You stop at the line instead of crossing it. Does not cover the ball going out, that is decided on the server")
+
+		addSlider(gymPage, "Anti OOB Inset (studs)", 0, 4, 1.2, function(v)
+			PB.OOBInset = v
+		end)
+
+		addButton(gymPage, "Anti OOB Status", function()
+			notify("Anti OOB", ("%s | pulled back %d times | %s"):format(PB.AntiOOB and "on" or "off", PB.OOBSaves, PB.edgeText()), Theme.Accent)
+		end)
+
+		addToggle(gymPage, "Tryhard Mode", false, function(on)
+			PB.Tryhard = on
+			if on then
+				for _, n in ipairs({ "Auto Green Shot", "Auto Green Dunk", "Auto Shoot When Open", "Create Separation When Contested" }) do
+					local ctl = PB._ui[n]
+					if ctl and ctl.Get and not ctl.Get() then
+						ctl.Set(true)
+					end
+				end
+			end
+			notify("Tryhard Mode", on and "pump fakes, dunks when the lane is clear, drives past anyone who jumps at a fake; green shots and dunks switched on" or "off", on and Theme.Danger or Theme.Accent)
+		end, "Needs Auto Dribble. Reads defender distance, whether he left his feet, and the game's own dunk range")
+
+		addToggle(gymPage, "Pump Fakes", true, function(on)
+			PB.PumpFakes = on
+		end)
+
+		addSlider(gymPage, "Pump Fake Chance (%)", 5, 100, 35, function(v)
+			PB.PumpChance = math.floor(v + 0.5)
+		end)
+
+		addSlider(gymPage, "Pump Fake Range (studs)", 4, 12, 6.5, function(v)
+			PB.PumpRange = v
+		end)
+
+		addToggle(gymPage, "Auto Dunk", true, function(on)
+			PB.AutoDunk = on
+		end)
+
+		addSlider(gymPage, "Dunk Chance (%)", 5, 100, 70, function(v)
+			PB.DunkChance = math.floor(v + 0.5)
+		end)
+
+		addButton(gymPage, "Auto Shoot Status", function()
+			notify("Auto Shoot", ("%s | can shoot: %s | threes only: %s | max contest %d%%, open distance %s"):format(
+				tostring(PB._shootWhy), tostring(select(2, PB.canShoot()) or "yes"), tostring(PB.ThreesOnly), PB.ShootMaxContest, tostring(PB.OpenDist)), Theme.Accent)
+		end)
+
+		addButton(gymPage, "Auto Dribble Status", function()
+			notify("Auto Dribble", ("state: %s | can dribble: %s | sent %d, game reacted %d | path %s | error: %s"):format(
+				tostring(PB.State), tostring(PB._why), PB.Sent or 0, PB.Reacted or 0, tostring(PB._path), tostring(PB._dribErr or "none")), Theme.Accent)
+		end)
+
+		addButton(gymPage, "Tryhard Status", function()
+			notify("Tryhard", ("%s | fakes %d, dunks %d"):format(PB.TryWhy, PB.Pumps, PB.Dunks), Theme.Accent)
+		end)
+
 		addToggle(gymPage, "Steer To Open Space", false, function(on)
 			PB.DribbleSteer = on
 			PB._steer = nil
@@ -19237,7 +21981,7 @@ local buildOK, buildErr = pcall(function()
 			PB.PreferThrees = on
 			PB._hunt = nil
 		end, "with Auto Dribble on, once you are on the half of the hoop you attack it walks you to a spot just behind the three-point arc and stays out there instead of driving at the hoop. The arc is the game's own (ThreePointRule). Moves in that half are shakes and shifts, with step-backs when you are a few steps from the line")
-		addToggle(gymPage, "Threes Only (Auto Shoot)", true, function(on)
+		addToggle(gymPage, "Threes Only (Auto Shoot)", false, function(on)
 			PB.ThreesOnly = on
 		end, "while Hunt Threes is on, Auto Shoot waits until you are behind the arc in the attacking half, so it takes threes and not twos. It also lets Auto Shoot go out to Three Range from behind the arc")
 		addSlider(gymPage, "Behind Arc (studs)", 1, 6, 2, function(v)
@@ -19270,8 +22014,24 @@ local buildOK, buildErr = pcall(function()
 				tostring(h.front), tostring(h.behind)), Theme.Accent)
 		end)
 		addSlider(gymPage, "Dribble Range", 6, 24, 14, function(v) PB.DribbleRange = v end)
-		addSlider(gymPage, "Move Rate (ms)", 250, 1500, 450, function(v) PB.DribbleRate = v / 1000 end)
+		addSlider(gymPage, "Move Rate (ms)", 40, 1500, 200, function(v) PB.DribbleRate = v / 1000 end)
+		addSlider(gymPage, "Chain Speed (%)", 40, 100, 80, function(v) PB.CutScale = v / 100 end)
 		addSlider(gymPage, "Stamina Floor", 0, 100, 15, function(v) PB.StaminaFloor = v end)
+		addToggle(gymPage, "Rush Upcourt", false, function(on)
+			PB.Rush = on
+			if not on then
+				PB.rushShift(false)
+			end
+		end)
+		addToggle(gymPage, "Rush Sprint", true, function(on)
+			PB.RushSprint = on
+		end)
+		addSlider(gymPage, "Rush Defender Gap (studs)", 1, 12, 4, function(v) PB.RushGap = v end)
+		addSlider(gymPage, "Rush Keep Stamina", 0, 100, 45, function(v) PB.RushKeep = v end)
+		addButton(gymPage, "Rush Status", function()
+			notify("Rush Upcourt", ("%s  |  rush on: %s  sprint: %s  |  frames rushing: %d"):format(tostring(PB.RushWhy), tostring(PB.Rush),
+				tostring(PB._rushShift), PB.Rushes), Theme.Accent)
+		end)
 		addDropdown(gymPage, "Dribble Mode", { "Spam", "Near defender" }, 1, function(name)
 			PB.DribbleMode = name
 		end)
@@ -19364,7 +22124,20 @@ local buildOK, buildErr = pcall(function()
 		addSlider(gymPage, "Open Distance", 3, 15, 7, function(v)
 			PB.OpenDist = v
 		end)
-		addSlider(gymPage, "Max Contest To Shoot (%)", 0, 100, 20, function(v)
+		addToggle(gymPage, "Create Separation When Contested", true, function(on)
+			PB.Separation = on
+			notify("Separation", on and "contested: it stops the play, walks away from the defender and uses escape moves until there is room" or "off", Theme.Accent)
+		end, "Needs Auto Dribble. Uses the higher of our estimate and the game's own ContestScore on you")
+
+		addSlider(gymPage, "Separation Trigger (%)", 10, 90, 40, function(v)
+			PB.SepTrigger = math.floor(v + 0.5)
+		end)
+
+		addSlider(gymPage, "Separation Gap (studs)", 1.5, 8, 3.5, function(v)
+			PB.SepGap = v
+		end)
+
+		addSlider(gymPage, "Max Contest To Shoot (%)", 0, 100, 40, function(v)
 			PB.ShootMaxContest = math.floor(v + 0.5)
 		end)
 		addSlider(gymPage, "Shoot Range", 10, 45, 26, function(v)
@@ -19395,7 +22168,7 @@ local buildOK, buildErr = pcall(function()
 			end
 		end, "text over your head: how contested a shot from where you stand would be, green at 0% to red at 100%, plus your nearest defenders with their distance and how much each one adds. It is an estimate from the game's own contest distances, not the server's exact number")
 		addButton(gymPage, "Contest Status", function()
-			notify("Contest", ("%s  |  overlay %s"):format(tostring(PB._contestWhy), PB._cbb and PB._cbb.Parent and "created" or "not created"), Theme.Accent)
+			notify("Contest", ("%s  |  overlay %s%s  |  on: %s"):format(tostring(PB._contestWhy), PB._cbb and PB._cbb.Parent and "created in " or "not created", PB._cbb and PB._cbb.Parent and PB._cbb.Parent.Name or "", tostring(PB.ContestOn)), Theme.Accent)
 		end)
 		addSlider(gymPage, "Defenders Shown", 1, 3, 2, function(v)
 			PB.ContestShown = math.floor(v + 0.5)
@@ -20380,9 +23153,22 @@ local buildOK, buildErr = pcall(function()
 
 	task.defer(function()
 		selectTab(defaultTab)
-		if UIPrefs.Preset ~= "Evergreen" or UIPrefs.Hue > 0 then
-			queueTheme()
+		queueTheme()
+		task.delay(1.5, queueTheme) -- pages built after the first pass get the glass too
+		local function fontPass()
+			for _, d in ipairs(gui:GetDescendants()) do
+				if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+					local t = d.Text
+					if not ((utf8.len(t) or 99) <= 2 and not t:find("%w")) then
+						d.Font = NH.UIFont
+					end
+				end
+			end
 		end
+		pcall(fontPass)
+		task.delay(1.5, function()
+			pcall(fontPass)
+		end)
 	end)
 
 	main.GroupTransparency = 1
